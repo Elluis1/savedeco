@@ -1,6 +1,6 @@
 # Roadmap
 
-Savedeco arranca con Cookie Clicker porque el export está documentado y el fuente es público. Terraria y Kittens Game ya tienen el formato investigado y el lector todavía no. Estos son los candidatos, y lo que todavía falta en el lector actual.
+Savedeco arranca con Cookie Clicker porque el export está documentado y el fuente es público. Kittens Game ya tiene lector. Terraria tiene el formato investigado y el lector todavía no. Estos son los candidatos, y lo que todavía falta.
 
 ## Exportar la partida
 
@@ -8,7 +8,7 @@ Ya está en el núcleo, no es un pendiente por juego. Después de leer se bajan 
 
 ## Próximos juegos
 
-En todos los casos el lector sería solo lectura, igual que ahora: abrir el archivo en el navegador y mostrar paneles. Ninguno de estos formatos está implementado todavía.
+En todos los casos el lector es solo lectura, igual que ahora: abrir el archivo en el navegador y mostrar paneles. Kittens Game ya está. Terraria, Trimps y Antimatter Dimensions no.
 
 ### Terraria
 
@@ -32,7 +32,7 @@ Qué falta para el lector: el camino de bytes en la página, y un `.plr` y un `.
 
 ### Kittens Game
 
-Viable. El formato está documentado en [el formato](FORMATOS/kittens-game.md). El lector no está escrito. El repo público es [nuclear-unicorn/kittensgame](https://github.com/nuclear-unicorn/kittensgame) (el enlace sin guión responde 404), commit `781e379` del 31 de agosto de 2026. La licencia del juego es WET PAWS: se describe el comportamiento y no se copia código ni `res/i18n/`.
+El lector está en `js/lectores/kittens-game/`. El formato está documentado en [el formato](FORMATOS/kittens-game.md). El repo público es [nuclear-unicorn/kittensgame](https://github.com/nuclear-unicorn/kittensgame) (el enlace sin guión responde 404), commit `781e379` del 31 de agosto de 2026. La licencia del juego es WET PAWS: se describe el comportamiento y no se copia código ni `res/i18n/`. Los `name` se muestran crudos.
 
 Qué se puede leer:
 
@@ -52,7 +52,7 @@ Riesgos:
 - Los `name` se muestran crudos: `es.json` es WET PAWS. `motdContent` puede traer HTML y va escapado. `telemetry.guid` no va a un panel.
 - No confirmamos el binario de las tiendas. En este commit el `save` es el mismo para web, mobile y steam.
 
-Qué falta para el lector: el módulo `js/lectores/kittens-game/`, registrarlo, mover el port de LZString a un módulo que cargue la página, y los paneles de la lista del formato. No hace falta un save real para la primera versión. El sintético cubre el sobre.
+Qué falta: migrar un save viejo (el escalón 12 no es una función pura del JSON), confirmar el binario de las tiendas y un save real con licencia. El sintético cubre el sobre. Un `saveVersion` distinto de 15 se avisa y no se migra.
 
 ### Trimps
 
@@ -78,6 +78,6 @@ Universal Paperclips y A Dark Room guardan en `localStorage` y no tienen un cód
 
 ## Próxima investigación de formato
 
-Cookie Clicker ya tiene lector. Terraria y Kittens Game ya tienen el formato documentado. La próxima corrida de este bot puede investigar un juego nuevo.
+Cookie Clicker y Kittens Game ya tienen lector. Terraria tiene el formato documentado y el lector no: le falta el camino de bytes. La próxima investigación de un juego nuevo sigue siendo la de abajo.
 
 El que sigue es **Trimps**. El fuente está publicado, el export también es `LZString.compressToBase64` de un JSON, y después de abrirlo se distingue de Kittens por el objeto `global`. Antimatter Dimensions queda como alternativa si Trimps ya estuviera escrito: el sobre cambia según la plataforma, y hay que leer la función de export antes de prometer un prefijo.

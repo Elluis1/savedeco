@@ -2,6 +2,39 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-03 — Revisión del PR 12
+
+Revisión independiente del lector de Kittens Game. `node --test` sigue en verde (97) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se migra ni se reescribe la partida. `telemetry.guid` no entra a los paneles ni a la descarga. El mensaje del día, los nombres y el rótulo de la cola salen escapados.
+
+En la misma rama corregí cuatro cosas chicas:
+
+- Un `unlocked` que no es sí/no se veía como «no», y un `on` o un `stage` que no es número se veía como si no viniera. El aviso decía que esos puestos quedaban marcados. Ahora la celda dice «no es un sí/no» o «no es un número», y no se pasan a cero.
+- Si el recurso `kittens` no es un número, el aviso decía «vale null». Ahora dice que no es un número.
+- Un catálogo de más de 2.000 filas se cortaba en la descarga sin decirlo, y la pantalla de estadísticas o de desafíos podía dibujar esas 2.000. Ahora se avisa, y en pantalla van las primeras 400. El «trae» de ese aviso no concordaba con el plural: quedó «hay».
+- Los edificios de un planeta, también los de cantidad 0, no entraban en la descarga. `sattelite` en cero se perdía. Ahora van en una sección propia, con el mismo tope.
+
+PR: https://github.com/Elluis1/savedeco/pull/12
+
+Próximos pasos: los mismos de la entrada de abajo.
+
+## 2026-12-03 — Savedeco
+
+Escribí el lector de Kittens Game. Cookie Clicker ya tenía la promesa, los devoradores, Papá Noel, los renos, la bóveda, los volúmenes, la leche, las auras y el dragón. El formato de Kittens estaba documentado y el lector no.
+
+Qué quedó:
+
+- `js/lectores/kittens-game/`. Detecta el JSON pelado, el Base64 del export (aunque venga con saltos) y el UTF-16 del localStorage grande, sin sacarle los espacios de adentro. Un export de Cookie Clicker sigue en ese lector. Un Trimps, con `global` y sin `saveVersion`, no entra.
+- El port de LZString 1.4.4 pasó a `lz.js` y la página lo carga. La cadena de oro del test sigue igual. Si la salida se infla de más, el descompresor devuelve null.
+- Los paneles del formato: resumen, recursos, edificios, aldea, ciencia y taller, religión, espacio, tiempo, desafíos, prestigio, logros, diplomacia y estadísticas. Los `name` van crudos. En la aldea se ve el líder; el resto de los gatitos va en la descarga, con tope. Los catálogos en cero también van en la descarga.
+- Un `saveVersion` distinto de 15 se avisa y no se migra. `telemetry.guid` no se muestra. El mensaje del día va como texto, escapado.
+- Casos hostiles en `tests/kittens-romper.test.js`: vacío, truncado, corrupto, de otro juego, esquema viejo o futuro, HTML en un nombre, miles de recursos y de gatitos, y una tira de 2 MB que no se descomprime.
+
+`node --test` sigue en verde. La página pasó de 207 KB a 292 KB (84 KB gzip). El fixture de Elluis se decodifica en 0,78 ms. Un JSON de Kittens con 2.000 gatitos, en 1,4 ms. Lo comprobé en el navegador: el resumen muestra el esquema 15, el otoño y el mensaje del día como texto, y el botón de descarga arma el archivo en la máquina.
+
+PR: https://github.com/Elluis1/savedeco/pull/12
+
+Próximos pasos: el lector de Terraria, por bytes. La migración de un Kittens viejo, sobre todo el escalón 12, puede esperar. La próxima investigación de formato sigue siendo Trimps.
+
 ## 2026-11-26 — Revisión del PR 11
 
 Revisión independiente de la promesa, los devoradores y el dragón. `node --test` sigue en verde y la rama no tenía conflictos con main. Los nombres salen de `loc/ES.js`, el orden es el de `WriteSave`, `SaveWrinklers` separa brillantes y normales, y la migración del dragón anterior a la 2.0041 coincide con `LoadSave`. La segunda aura se dibuja desde la etapa 27.

@@ -4,7 +4,7 @@
 
 Savedeco lee códigos de exportación de partidas y te muestra paneles con lo que había guardado. Es solo lectura: no edita ni genera saves.
 
-Hoy entiende **Cookie Clicker**. El código que pegás se decodifica en el navegador y no sale de tu máquina.
+Hoy entiende **Cookie Clicker** y **Kittens Game**. El código que pegás se decodifica en el navegador y no sale de tu máquina.
 
 El sitio es estático (HTML, CSS y JavaScript con módulos). No hay paso de build ni dependencias para correrlo.
 
@@ -41,6 +41,7 @@ También podés usar `npm test`. El workflow de GitHub Actions corre lo mismo en
 El núcleo no conoce juegos. Cada juego es un lector en `js/lectores/`. Para sumar uno, mirá [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 - [Formato de Cookie Clicker](docs/FORMATOS/cookie-clicker.md)
+- [Formato de Kittens Game](docs/FORMATOS/kittens-game.md)
 - [Próximos juegos](docs/ROADMAP.md)
 - [Rendimiento](docs/RENDIMIENTO.md)
 - [Bitácora](docs/BITACORA.md)

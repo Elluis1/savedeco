@@ -13,7 +13,11 @@
 // LICENSE.md). El encabezado del .js de ese tag sigue diciendo WTFPL, y en
 // las muestras del 2026-10-21 escribió la misma cadena que el 1.4.4.
 // El repo actual, 2.0.0-rc.3, publica MIT en LICENSE.md.
-// Este archivo es solo para el test. La página no lo carga.
+//
+// La página lo carga desde el lector de Kittens Game. Los topes de salida,
+// de diccionario y de pasos no están en el 1.4.4: cortan un texto hostil
+// antes de armar un string enorme. Por debajo de esos topes la salida es
+// la del 1.4.4. El test de la cadena de oro lo traba.
 
 const fromCharCode = String.fromCharCode;
 const f = fromCharCode;
@@ -246,6 +250,11 @@ function compress(uncompressed, bitsPerChar, getCharFromInt) {
     }
     return context_data.join('');
   }
+// Un export real de decenas de miles de gatitos queda en unos 3 MB de JSON.
+// Por encima de esto el texto no es una partida que vayamos a mostrar.
+const TOPE_SALIDA = 6_000_000;
+const TOPE_DICT = 400_000;
+
 function decompress(length, resetValue, getNextValue) {
     var dictionary = [],
         next,
@@ -258,6 +267,9 @@ function decompress(length, resetValue, getNextValue) {
         w,
         bits, resb, maxpower, power,
         c,
+        salida = 0,
+        pasos = 0,
+        topePasos = length * 4 + 32,
         data = {val:getNextValue(0), position:resetValue, index:1};
 
     for (i = 0; i < 3; i += 1) {
@@ -317,10 +329,13 @@ function decompress(length, resetValue, getNextValue) {
     dictionary[3] = c;
     w = c;
     result.push(c);
+    salida += (typeof c === 'string' ? c.length : 1);
     while (true) {
       if (data.index > length) {
         return "";
       }
+      pasos += 1;
+      if (pasos > topePasos || salida > TOPE_SALIDA || dictSize > TOPE_DICT) return null;
 
       bits = 0;
       maxpower = Math.pow(2,numBits);
@@ -393,6 +408,8 @@ function decompress(length, resetValue, getNextValue) {
         }
       }
       result.push(entry);
+      salida += (typeof entry === 'string' ? entry.length : 1);
+      if (salida > TOPE_SALIDA || dictSize > TOPE_DICT) return null;
 
       // Agrega w más el primer carácter de entry al diccionario.
       dictionary[dictSize++] = w + entry.charAt(0);
