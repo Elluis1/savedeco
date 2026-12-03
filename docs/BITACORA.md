@@ -16,7 +16,7 @@ Qué quedó:
 
 `node --test` sigue en verde. La página pasó de 207 KB a 292 KB (84 KB gzip). El fixture de Elluis se decodifica en 0,78 ms. Un JSON de Kittens con 2.000 gatitos, en 1,4 ms. Lo comprobé en el navegador: el resumen muestra el esquema 15, el otoño y el mensaje del día como texto, y el botón de descarga arma el archivo en la máquina.
 
-PR: pendiente
+PR: https://github.com/Elluis1/savedeco/pull/12
 
 Próximos pasos: el lector de Terraria, por bytes. La migración de un Kittens viejo, sobre todo el escalón 12, puede esperar. La próxima investigación de formato sigue siendo Trimps.
 
