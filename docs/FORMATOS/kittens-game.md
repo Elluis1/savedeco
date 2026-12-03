@@ -1,6 +1,6 @@
 # Formato de Kittens Game
 
-Kittens Game guarda la partida como un objeto JSON y, para copiarla, la comprime con LZString. Esta nota no implementa el lector. Describe lo que se pudo confirmar en el fuente público para leerla en el navegador, solo lectura. Donde el fuente no llega, el campo queda como desconocido.
+Kittens Game guarda la partida como un objeto JSON y, para copiarla, la comprime con LZString. El lector está en `js/lectores/kittens-game/`. Esta nota describe lo que se pudo confirmar en el fuente público para leerla en el navegador, solo lectura. Donde el fuente no llega, el campo queda como desconocido. No se migra un save viejo: un `saveVersion` distinto de 15 se avisa y se muestra como viene.
 
 El enlace `nuclearunicorn/kittensgame` (sin guión) responde 404. El repo público es [nuclear-unicorn/kittensgame](https://github.com/nuclear-unicorn/kittensgame). Todo lo de abajo sale del commit [`781e379f79f1e7512d168849cba21ed111502644`](https://github.com/nuclear-unicorn/kittensgame/commit/781e379f79f1e7512d168849cba21ed111502644) (31 de agosto de 2026, «Merge translation/l10n updates»), revisado el 2026-10-21.
 
@@ -95,7 +95,7 @@ Si no, se le sacan los espacios (el camino del import) y se prueba `decompressFr
 
 Si el Base64 no abre un `{`, se prueba `decompressFromUTF16` sobre el texto original, sin sacarle los espacios. Un `{` al principio es el JSON pelado de Kittens. Trimps no escribe ese UTF-16 en la función que miramos.
 
-El test traba el Base64 de Kittens, el JSON pelado, el UTF-16, un Base64 de Trimps mínimo y un texto con `!END!`. También traba que el detector de Cookie Clicker que ya está en la página devuelve menos de 0,5 con esos tres sobres de Kittens, así que hoy caen en «no reconocí este texto».
+El test traba el Base64 de Kittens, el JSON pelado, el UTF-16, un Base64 de Trimps mínimo y un texto con `!END!`. También traba que el detector de Cookie Clicker devuelve menos de 0,5 con esos tres sobres, y que el lector de Kittens se queda con ellos. Un Trimps no entra.
 
 Un save viejo de Kittens puede no traer `saveVersion`. `migrateSave` trata `undefined` como 1. En ese caso alcanzan las claves de manager (`resources` array y `village`, por ejemplo). No vimos un archivo de esa época.
 
@@ -103,7 +103,7 @@ Un save viejo de Kittens puede no traer `saveVersion`. `migrateSave` trata `unde
 
 ## LZString, en vanilla
 
-El port cabe en un módulo ES, sin dependencia y sin build. Hacen falta cuatro funciones: `compressToBase64`, `decompressFromBase64`, `compressToUTF16` y `decompressFromUTF16`. El test las tiene en `tests/kittens-lz.js`. La página no lo carga: el lector todavía no está.
+El port cabe en un módulo ES, sin dependencia y sin build. Hacen falta cuatro funciones: `compressToBase64`, `decompressFromBase64`, `compressToUTF16` y `decompressFromUTF16`. Están en `js/lectores/kittens-game/lz.js` y la página las carga con el lector. El test traba la cadena de oro contra el 1.4.4. Por encima de 6 millones de caracteres de salida, o de un diccionario desmedido, el descompresor devuelve `null`: es un corte de Savedeco para un texto hostil, y no cambia la salida del 1.4.4 por debajo de ese tope.
 
 El algoritmo es el de Pieroxy, versión 1.4.4. En corto:
 
@@ -116,7 +116,7 @@ El algoritmo es el de Pieroxy, versión 1.4.4. En corto:
 Licencia, verificada el 2026-10-21:
 
 - El `lib/lz-string.js` del juego no trae copyright. Lo comparamos contra el 1.4.4 publicado: misma salida en cadena vacía, en el JSON mínimo, en texto con `ñ` y en un JSON de varios miles de caracteres, tanto en Base64 como en UTF-16.
-- El `package.json` del 1.4.4 dice `"license": "WTFPL"`. El [LICENSE.txt](https://github.com/pieroxy/lz-string/blob/1.4.4/LICENSE.txt) es la Do What The Fuck You Want To Public License, versión 2, copyright 2013 Pieroxy. El encabezado del fuente lo repite. El port de `tests/kittens-lz.js` lleva ese encabezado.
+- El `package.json` del 1.4.4 dice `"license": "WTFPL"`. El [LICENSE.txt](https://github.com/pieroxy/lz-string/blob/1.4.4/LICENSE.txt) es la Do What The Fuck You Want To Public License, versión 2, copyright 2013 Pieroxy. El encabezado del fuente lo repite. El port de `js/lectores/kittens-game/lz.js` lleva ese encabezado.
 - El tag 1.5.0 declara `"license": "MIT"` y el archivo se llama `LICENSE`, no `LICENSE.md`. El encabezado del `libs/lz-string.js` de ese tag sigue diciendo WTFPL. En las mismas muestras, el 1.5.0 escribió el mismo Base64 y el mismo UTF-16 que el 1.4.4. El repo actual, revisado el 2026-10-21, es el 2.0.0-rc.3 y publica MIT en `LICENSE.md`. No hace falta esa reescritura en TypeScript: con el 1.4.4 el navegador abre lo que escribe el juego.
 
 La WET PAWS del juego no cubre esta librería. El port atribuye a Pieroxy y se queda con el texto del 1.4.4, que es el que está en el juego.
@@ -487,14 +487,14 @@ Riesgos:
 - No confirmamos el binario de las tiendas. Este commit usa el mismo `save` para web, mobile y steam, y deja `tcratio` «for older versions like mobile».
 - Cookie Clicker no se queda con estos sobres: el test lo mide. Trimps comparte el Base64. La diferencia, después de descomprimir, es `global` contra `saveVersion`.
 
-## Qué falta para el lector
+## Qué quedó en el lector
 
-El formato alcanza para escribirlo. Falta el lector, no otra investigación del sobre.
+El lector está en `js/lectores/kittens-game/`, registrado en `js/lectores/indice.js`. `detectar` gana solo cuando el JSON es de Kittens: un export de Cookie Clicker sigue en ese lector, y un Trimps (con `global` y sin `saveVersion`) no entra.
 
-- `js/lectores/kittens-game/` con `detectar` y `decodificar`, registrado en `js/lectores/indice.js`. `detectar` sigue las reglas de arriba y tiene que ganar solo cuando el JSON es de Kittens, para no pisar a Cookie Clicker ni a un Trimps futuro.
-- Mover el port de `tests/kittens-lz.js` a un módulo que la página cargue. El test ya traba la cadena de oro contra el 1.4.4.
-- Paneles con los bloques de la sección anterior. La descarga la hereda el núcleo si los paneles están. `armarExportacion` hace falta el día que se quieran los catálogos en cero, que el panel va a plegar.
-- Listas de `name` copiadas del catálogo de este commit, o leídas de una tabla propia. Sin los títulos de `es.json`.
-- Un aviso si `saveVersion` no es 15. La migración completa, sobre todo el escalón 12, puede esperar: un export de ahora ya viene migrado.
-- Tope de gatitos dibujados. El conteo sigue siendo el total.
-- No hace falta un save real para la primera versión. El sintético del test cubre el sobre. Un save de una partida larga, el día que haya uno con licencia, serviría para ver un `ssn` con nombre custom y una cola de construcción llena. Esta corrida no lo consiguió.
+- Los tres sobres: JSON pelado, Base64 sin los blancos, y UTF-16 con los blancos en su lugar. El port vive en `lz.js`.
+- Los paneles de la sección «Qué vale la pena mostrar». Los `name` se muestran crudos. El detalle de cada gatito y los catálogos en cero van en `armarExportacion`, con recorte.
+- Listas de nombre, apellido, rasgo y oficio de este commit, para abrir el `ssn`. Sin los títulos de `es.json`.
+- Un aviso si `saveVersion` no es 15. No se migra.
+- Tope de gatitos en la descarga. El conteo sigue siendo el total. En pantalla se ve el líder, no la lista.
+
+Sigue afuera: la migración (sobre todo el escalón 12), el binario de las tiendas y un save real con licencia. Un `ssn` con nombre propio y una cola llena se probaron con un sintético, no con una partida de una persona.

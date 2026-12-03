@@ -121,3 +121,28 @@ Misma máquina virtual, otro arranque (Linux 6.12.113+, Node v22.23.4, Chrome he
 El fixture de Elluis se decodifica en 0,88 ms (el 20 oct, 0,65 ms). El HTML de los diez paneles pesa 75 557 B y se arma en 1,2 ms. La promesa son 2,7 KB y 0,02 ms. La bóveda vacía de Elluis son 335 B y 0,002 ms. El primer pintado dio 52 ms de mediana (100, 64, 44, 52 y 48). Con el CPU a 4×, el frame quedó en 168 ms y 2 137 nodos.
 
 En el botón, el de 400 KB escapado salió en 7,5 ms y una basura de 2 MB en 27 ms en el desglose (la mediana de la tanda, con más ruido, dio 40 ms: el rango fue 26 a 45). Sigue siendo el costo de abrir el código. Una bóveda de 2.001 ids se rechaza antes de armar la lista.
+
+## 2026-12-03 — lector de Kittens Game
+
+Misma clase de máquina (Linux 6.12.113+, Node v22.23.5, Chrome headless, 4 núcleos). No toqué el reuso del base64 de Cookie Clicker. Se sumó el lector de Kittens y el port de LZString 1.4.4, que la página ahora carga.
+
+El peso sí cambió. La decodificación de Cookie Clicker no: un export con `!END!` o `%21END%21` no entra al descompresor de Kittens.
+
+| | 26 nov | 3 dic |
+| --- | ---: | ---: |
+| Total | 207 429 B | 291 899 B |
+| Gzip | 64 139 B | 83 757 B |
+| JS | 196 194 B | 280 649 B |
+| HTML | 2 414 B | 2 429 B |
+
+`js/lectores/kittens-game/formato.js` pesa 67 710 B (16 080 B gzip). `lz.js` pesa 14 748 B (2 853 B gzip). El catálogo de Cookie Clicker no se movió.
+
+| Caso de Cookie Clicker | 26 nov | 3 dic |
+| --- | ---: | ---: |
+| Fixture de Elluis | 0,88 ms | 0,78 ms |
+| Sintético, 400 KB de plano, escapado | 7,5 ms | 7,0 ms |
+| Basura de 2 MB, rechazada | 27 ms en el desglose | 23,4 ms (desglose 21,3 ms) |
+
+El primer pintado dio 36 ms de mediana (88, 36, 36, 36 y 32). Con el CPU a 4×, el frame de Elluis quedó en 144 ms y 2 137 nodos. Importar los lectores en un proceso nuevo tarda unos 8 ms (antes, unos 5). El fixture sigue en 10 paneles y 76 KB de HTML.
+
+Un JSON mínimo de Kittens, por el botón, sale en 0,11 ms. Uno con 2 000 gatitos (129 012 caracteres de JSON) sale en 1,4 ms. El Base64 de ese mismo objeto pesa 11 840 caracteres y sale en 2,9 ms: el costo es parsear el JSON, no la cadena pegada. Una tira de 2 MB que no cierra como Cookie Clicker ni arranca con `{` no se descomprime.

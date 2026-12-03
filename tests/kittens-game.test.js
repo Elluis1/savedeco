@@ -5,15 +5,18 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { detectar } from '../js/lectores/cookie-clicker/formato.js';
-import { MENSAJE_DESCONOCIDO, decodificarAutomatico } from '../js/nucleo/decodificar.js';
+import { detectar as detectarCookie } from '../js/lectores/cookie-clicker/formato.js';
+import { detectar, decodificar } from '../js/lectores/kittens-game/formato.js';
+import { decodificarAutomatico } from '../js/nucleo/decodificar.js';
+import { armarTexto, documentoDe } from '../js/nucleo/exportar.js';
+import { renderizarPaneles } from '../js/nucleo/paneles.js';
 import '../js/lectores/indice.js';
 import {
   compressToBase64,
   compressToUTF16,
   decompressFromBase64,
   decompressFromUTF16,
-} from './kittens-lz.js';
+} from '../js/lectores/kittens-game/lz.js';
 
 const MINI = {
   saveVersion: 15,
@@ -170,12 +173,199 @@ test('un export de Cookie Clicker no entra por el alfabeto de Kittens', () => {
 });
 
 test('el lector de Cookie Clicker no se queda con un export de Kittens', () => {
-  assert.ok(detectar(MINI_B64) < 0.5);
-  assert.ok(detectar(MINI_JSON) < 0.5);
-  assert.ok(detectar(compressToUTF16(MINI_JSON)) < 0.5);
+  assert.ok(detectarCookie(MINI_B64) < 0.5);
+  assert.ok(detectarCookie(MINI_JSON) < 0.5);
+  assert.ok(detectarCookie(compressToUTF16(MINI_JSON)) < 0.5);
   const automatico = decodificarAutomatico(MINI_B64);
-  assert.equal(automatico.ok, false);
-  assert.equal(automatico.error, MENSAJE_DESCONOCIDO);
+  assert.equal(automatico.ok, true, automatico.error);
+  assert.equal(automatico.juego, 'kittens-game');
+  assert.equal(automatico.datos.saveVersion, 15);
+  assert.equal(automatico.datos.recursos.visibles[0].name, 'catnip');
+  assert.equal(automatico.datos.recursos.visibles[0].valor, 3.5);
+});
+
+test('los tres sobres abren la misma partida y un Trimps no entra', () => {
+  const utf = compressToUTF16(MINI_JSON);
+  for (const [sobre, texto] of [['base64', MINI_B64], ['json', MINI_JSON], ['utf16', utf]]) {
+    const resultado = decodificar(texto);
+    assert.equal(resultado.ok, true, sobre);
+    assert.equal(resultado.datos.sobre, sobre);
+    assert.equal(resultado.datos.ironWill, true);
+    assert.equal(resultado.datos.gatitosAldea, 1);
+    assert.equal(resultado.datos.aldea.muestra[0].oficio, 'woodcutter');
+    assert.equal(resultado.datos.aldea.muestra[0].exp, 1.5);
+    assert.ok(detectar(texto) > 0.5, sobre);
+  }
+  const trimps = compressToBase64(JSON.stringify(TRIMPS));
+  assert.equal(detectar(trimps), 0);
+  assert.equal(decodificarAutomatico(trimps).ok, false);
+  assert.notEqual(decodificarAutomatico(trimps).juego, 'kittens-game');
+});
+
+function empaquetarSsnExport(valores) {
+  let result = 0;
+  for (let i = valores.length - 1; i >= 0; i -= 1) result = result * 100 + valores[i];
+  return result;
+}
+
+test('los paneles muestran la partida y escapan el texto del save', () => {
+  const guid = '11111111-2222-4333-8444-555555555555';
+  const partida = {
+    saveVersion: 15,
+    resources: [
+      { name: 'catnip', value: 3.5, unlocked: true },
+      { name: 'kittens', value: 2, unlocked: true },
+      { name: 'karma', value: 4, unlocked: true },
+      { name: 'paragon', value: 5, unlocked: true },
+      { name: 'burnedParagon', value: 1, unlocked: true },
+      { name: 'wood', value: 0, unlocked: false },
+    ],
+    village: {
+      maxKittens: 4,
+      jobs: [
+        { name: 'woodcutter', value: 0, unlocked: true },
+        { name: 'farmer', value: 2, unlocked: true },
+      ],
+      map: { hqLevel: 1, energy: 3, explorersLevel: 0 },
+      kittens: [
+        {
+          name: '<b>Max</b>',
+          surname: 'Custom',
+          age: 10,
+          trait: { name: 'wise' },
+          job: 'farmer',
+          exp: 1,
+          isLeader: true,
+        },
+        { ssn: empaquetarSsnExport([6, 23, 30, 1, 0, 0, 0]), exp: 2, job: 1 },
+      ],
+    },
+    calendar: { year: 40, day: 12.5, season: 2, weather: 'cold' },
+    game: { ironWill: false },
+    time: {
+      timestamp: 1_700_000_000_000,
+      flux: 2,
+      heat: 10,
+      vsu: [
+        { name: 'cryochambers', val: 3, on: 1 },
+        { name: 'usedCryochambers', val: 1, on: 1 },
+      ],
+      queueItems: [{ name: 'hut', type: 'buildings', value: 5, label: '<i>choza</i>' }],
+    },
+    challenges: {
+      challenges: [{ name: 'ironWill', on: 1, active: true, unlocked: true }],
+    },
+    religion: {
+      faith: 9,
+      faithRatio: 1.5,
+      transcendenceTier: 2,
+      corruption: 0.2,
+      necrocornDeficit: 0,
+      ru: [{ name: 'solarchant', val: 1, on: 1 }],
+      zu: [],
+      tu: [],
+      pact: [],
+    },
+    science: {
+      techs: [
+        { name: 'calendar', researched: true, unlocked: true },
+        { name: 'agriculture', researched: false, unlocked: true },
+      ],
+      policies: [{ name: 'liberty', researched: true, blocked: true, unlocked: true }],
+    },
+    workshop: {
+      upgrades: [{ name: 'mineralAxe', researched: true }],
+      crafts: [{ name: 'beam', value: 4, progress: 0.5 }],
+    },
+    buildings: [{ name: 'field', val: 2, on: 2 }, { name: 'hut' }],
+    cathPollution: 8,
+    space: {
+      programs: [{ name: 'orbitalLaunch', val: 1, on: 1 }],
+      planets: [{
+        name: 'cath',
+        reached: false,
+        unlocked: true,
+        routeDays: 4,
+        buildings: [
+          { name: 'spaceElevator', val: 1, on: 1 },
+          { name: 'sattelite', val: 0, on: 0 },
+        ],
+      }],
+    },
+    diplomacy: {
+      races: [
+        { name: 'lizards', unlocked: true, embassyLevel: 3, energy: 0 },
+        { name: 'sharks', unlocked: false, embassyLevel: 0 },
+      ],
+    },
+    prestige: {
+      perks: [
+        { name: 'engeneering', researched: true },
+        { name: 'malkuth', researched: false },
+      ],
+    },
+    achievements: [
+      { name: 'theElderLegacy', unlocked: true, starUnlocked: true },
+      { name: 'unicornConspiracy', unlocked: false, starUnlocked: false },
+    ],
+    ach: {
+      badges: [
+        { name: 'lotus', unlocked: true },
+        { name: 'ivoryTower', unlocked: false },
+      ],
+    },
+    stats: [{ name: 'totalYears', val: 10 }, { name: 'averageKittens', val: 0 }],
+    statsCurrent: [{ name: 'timePlayed', val: 0 }],
+    server: { motdContent: '<script>alert(1)</script>' },
+    telemetry: { guid },
+    claveRara: { noTocar: true },
+  };
+  const resultado = decodificar(JSON.stringify(partida));
+  assert.equal(resultado.ok, true, resultado.error);
+  assert.equal(resultado.advertencias.some((aviso) => aviso.includes('esquema')), false);
+  assert.equal(resultado.datos.estacion, 'otoño (2)');
+  assert.equal(resultado.datos.clima, 'cold');
+  assert.equal(resultado.datos.ironWill, false);
+  assert.equal(resultado.datos.desafioActivo, 'ironWill');
+  assert.equal(resultado.datos.polucion, 8);
+  assert.equal(resultado.datos.recursos.visibles.some((fila) => fila.name === 'wood'), false);
+  assert.equal(resultado.datos.edificios.visibles.some((fila) => fila.name === 'hut'), false);
+  assert.equal(resultado.datos.edificios.visibles[0].name, 'field');
+  assert.equal(resultado.datos.aldea.lider.visible, '<b>Max</b> Custom');
+  assert.equal(resultado.datos.aldea.muestra[1].visible, 'Amber Silk');
+  assert.equal(resultado.datos.aldea.muestra[1].edad, 30);
+  assert.equal(resultado.datos.aldea.muestra[1].rasgo, 'manager');
+  assert.equal(resultado.datos.policies.nombres[0], 'liberty · bloqueada');
+  assert.equal(resultado.datos.logros.nombres[0], 'theElderLegacy · estrella');
+  assert.equal(resultado.datos.razasVisibles.some((fila) => fila.name === 'sharks'), false);
+  assert.equal(resultado.datos.tiempo.cola.filas[0].label, '<i>choza</i>');
+  assert.ok(resultado.advertencias.some((aviso) => aviso.includes('claveRara')));
+
+  const html = renderizarPaneles(resultado.paneles, (valor) => String(valor));
+  assert.equal(html.includes('<script>'), false);
+  assert.equal(html.includes('<b>Max</b>'), false);
+  assert.equal(html.includes('<i>choza</i>'), false);
+  assert.ok(html.includes('&lt;b&gt;Max&lt;/b&gt;'));
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(html.includes('&lt;i&gt;choza&lt;/i&gt;'));
+  assert.equal(html.includes(guid), false);
+  assert.ok(html.includes('catnip'));
+  assert.ok(html.includes('farmer'));
+  assert.ok(html.includes('solarchant'));
+  assert.ok(html.includes('orbitalLaunch'));
+  assert.ok(html.includes('spaceElevator'));
+  assert.equal(html.includes('>sattelite<'), false);
+  assert.ok(html.includes('lizards'));
+  assert.equal(html.includes('>sharks<'), false);
+
+  const texto = armarTexto(documentoDe(resultado, { ahora: new Date('2026-12-03T12:00:00Z') }));
+  assert.equal(texto.includes(guid), false);
+  assert.ok(texto.includes('wood'));
+  assert.ok(texto.includes('hut'));
+  assert.ok(texto.includes('Amber'));
+  assert.ok(texto.includes('Silk'));
+  assert.ok(texto.includes('claveRara'));
+  assert.ok(texto.includes('alert(1)'));
 });
 
 test('el ssn de un gatito empaqueta siete enteros con offset 100', () => {

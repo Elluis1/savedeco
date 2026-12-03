@@ -3,7 +3,7 @@
 import { buscarLector, listarLectores } from './registro.js';
 
 export const MENSAJE_VACIO = 'Pegá un código de exportación o subí el archivo de la partida.';
-export const MENSAJE_DESCONOCIDO = 'No reconocí este texto como un código de partida. Por ahora leo exports de Cookie Clicker. Fijate que esté completo.';
+export const MENSAJE_DESCONOCIDO = 'No reconocí este texto como un código de partida. Por ahora leo exports de Cookie Clicker y de Kittens Game. Fijate que esté completo.';
 export const MENSAJE_INESPERADO = 'No pude leer esta partida. El código parece dañado, pero la página sigue en pie.';
 export const MENSAJE_LARGO = 'Ese código es demasiado largo para leerlo en el navegador. Un export pesa unos pocos kilobytes; si pegaste otra cosa, no la vamos a procesar.';
 
