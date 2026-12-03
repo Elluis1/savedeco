@@ -86,7 +86,8 @@ function textoDe(valor, maximo = 240) {
   return `${valor.slice(0, maximo)}…`;
 }
 
-function siNo(valor) {
+function siNo(valor, raro = false) {
+  if (raro) return 'no es un sí/no';
   if (valor === true) return 'sí';
   if (valor === false) return 'no';
   return 'no viene';
@@ -254,7 +255,19 @@ function recorrer(lista, maximo, fn) {
 
 function avisarRecorte(avisos, total, vistos, que) {
   if (total != null && total > vistos) {
-    avisos.agregar(`${que} trae ${total} entradas. Leí las primeras ${vistos}.`);
+    avisos.agregar(`${que}: hay ${total} entradas. Leí las primeras ${vistos}.`);
+  }
+}
+
+function avisarDescarga(avisos, total, guardados, que) {
+  if (total != null && guardados != null && total > guardados) {
+    avisos.agregar(`${que}: hay ${total} entradas. En la descarga van las primeras ${guardados}.`);
+  }
+}
+
+function avisarPantalla(avisos, total, mostrados, que) {
+  if (total != null && mostrados != null && total > mostrados) {
+    avisos.agregar(`${que}: hay ${total} para mostrar. En pantalla van los primeros ${mostrados}. El resto está en la descarga.`);
   }
 }
 
@@ -333,6 +346,7 @@ function leerRecursos(lista, avisos) {
   const filas = [];
   const visibles = [];
   let raros = 0;
+  let seVen = 0;
   const recorrido = recorrer(lista, MAX_RECORRIDO, (item) => {
     if (!esObjeto(item) || typeof item.name !== 'string') {
       raros += 1;
@@ -340,23 +354,35 @@ function leerRecursos(lista, avisos) {
     }
     const valor = leerNumero(item, 'value', null);
     const unlocked = leerBool(item, 'unlocked', false);
-    if (valor.raro || unlocked.raro) raros += 1;
+    const oculto = tiene(item, 'isHidden')
+      ? leerBool(item, 'isHidden', false)
+      : { valor: null, raro: false };
+    const ocultoCraft = tiene(item, 'isHiddenFromCrafting')
+      ? leerBool(item, 'isHiddenFromCrafting', false)
+      : { valor: null, raro: false };
+    if (valor.raro || unlocked.raro || oculto.raro || ocultoCraft.raro) raros += 1;
     const fila = {
       name: textoDe(item.name, 200) || item.name.slice(0, 200),
       valor: valor.valor,
       valorRaro: valor.raro,
       unlocked: unlocked.valor === true,
-      oculto: tiene(item, 'isHidden') ? item.isHidden === true : null,
-      ocultoCraft: tiene(item, 'isHiddenFromCrafting') ? item.isHiddenFromCrafting === true : null,
+      unlockedRaro: unlocked.raro,
+      oculto: oculto.valor === true,
+      ocultoRaro: oculto.raro,
+      ocultoPresente: tiene(item, 'isHidden'),
+      ocultoCraft: ocultoCraft.valor === true,
+      ocultoCraftRaro: ocultoCraft.raro,
     };
-    const seVe = fila.valorRaro || fila.unlocked || (fila.valor != null && fila.valor !== 0);
+    const seVe = fila.valorRaro || fila.unlockedRaro || fila.unlocked || (fila.valor != null && fila.valor !== 0);
     if (filas.length < MAX_EXPORT) filas.push(fila);
-    if (seVe && visibles.length < MAX_PANTALLA) visibles.push(fila);
+    if (seVe) {
+      seVen += 1;
+      if (visibles.length < MAX_PANTALLA) visibles.push(fila);
+    }
   });
   avisarRecorte(avisos, recorrido.total, recorrido.vistos, 'Los recursos');
-  if (recorrido.total != null && recorrido.total > MAX_EXPORT) {
-    avisos.agregar(`En la descarga van los primeros ${MAX_EXPORT} recursos. El resto no entró.`);
-  }
+  avisarDescarga(avisos, recorrido.total, filas.length, 'Los recursos');
+  avisarPantalla(avisos, seVen, visibles.length, 'Los recursos con valor o desbloqueados');
   avisarRaros(avisos, raros, 'los recursos');
   return { filas, visibles, total: recorrido.total };
 }
@@ -369,6 +395,7 @@ function leerEdificios(lista, avisos) {
   const filas = [];
   const visibles = [];
   let raros = 0;
+  let seVen = 0;
   const recorrido = recorrer(lista, MAX_RECORRIDO, (item) => {
     if (!esObjeto(item) || typeof item.name !== 'string') {
       raros += 1;
@@ -387,14 +414,24 @@ function leerEdificios(lista, avisos) {
       stage: stage.valor,
       unlocked: unlocked.valor,
       jammed: jammed.valor,
+      valRaro: val.raro,
+      onRaro: on.raro,
+      stageRaro: stage.raro,
+      unlockedRaro: unlocked.raro,
+      jammedRaro: jammed.raro,
       auto: tiene(item, 'isAutomationEnabled') ? item.isAutomationEnabled : null,
-      raro: val.raro || on.raro,
+      raro: val.raro || on.raro || stage.raro || unlocked.raro || jammed.raro,
     };
     const seVe = fila.raro || (fila.val != null && fila.val !== 0) || (fila.on != null && fila.on !== 0);
     if (filas.length < MAX_EXPORT) filas.push(fila);
-    if (seVe && visibles.length < MAX_PANTALLA) visibles.push(fila);
+    if (seVe) {
+      seVen += 1;
+      if (visibles.length < MAX_PANTALLA) visibles.push(fila);
+    }
   });
   avisarRecorte(avisos, recorrido.total, recorrido.vistos, 'Los edificios');
+  avisarDescarga(avisos, recorrido.total, filas.length, 'Los edificios');
+  avisarPantalla(avisos, seVen, visibles.length, 'Los edificios con cantidad');
   avisarRaros(avisos, raros, 'los edificios');
   return { filas, visibles, total: recorrido.total };
 }
@@ -415,11 +452,13 @@ function leerCatalogo(lista, avisos, que, campos) {
       if (campo === 'researched' || campo === 'unlocked' || campo === 'blocked' || campo === 'active' || campo === 'reached' || campo === 'collapsed') {
         const leido = leerBool(item, campo, false);
         fila[campo] = leido.valor;
+        fila[`${campo}Raro`] = leido.raro;
         if (leido.raro) raros += 1;
       } else {
         const leido = leerNumero(item, campo, campo === 'val' || campo === 'on' ? 0 : null);
         fila[campo] = leido.valor;
         fila[`${campo}Presente`] = leido.presente;
+        fila[`${campo}Raro`] = leido.raro;
         if (leido.raro) {
           raros += 1;
           fila.raro = true;
@@ -436,6 +475,7 @@ function leerCatalogo(lista, avisos, que, campos) {
     if (filas.length < MAX_EXPORT) filas.push(fila);
   });
   avisarRecorte(avisos, recorrido.total, recorrido.vistos, que);
+  avisarDescarga(avisos, recorrido.total, filas.length, que);
   avisarRaros(avisos, raros, que.toLowerCase());
   return {
     filas,
@@ -463,7 +503,9 @@ function leerLogros(lista, avisos) {
     const fila = {
       name: textoDe(item.name, 200) || item.name.slice(0, 200),
       unlocked: unlocked.valor === true,
+      unlockedRaro: unlocked.raro,
       estrella: estrella.valor === true,
+      estrellaRaro: estrella.raro,
     };
     if (fila.unlocked) {
       desbloqueados += 1;
@@ -472,26 +514,47 @@ function leerLogros(lista, avisos) {
     if (filas.length < MAX_EXPORT) filas.push(fila);
   });
   avisarRecorte(avisos, recorrido.total, recorrido.vistos, 'Los logros');
+  avisarDescarga(avisos, recorrido.total, filas.length, 'Los logros');
   avisarRaros(avisos, raros, 'los logros');
-  return { filas, total: recorrido.total, desbloqueados, nombres };
+  return {
+    filas,
+    total: recorrido.total,
+    desbloqueados,
+    nombres,
+    nombresCortados: desbloqueados > nombres.length,
+  };
 }
 
 function leerInsignias(lista, avisos) {
   const filas = [];
   const nombres = [];
   let desbloqueadas = 0;
+  let raros = 0;
   const recorrido = recorrer(lista, MAX_RECORRIDO, (item) => {
     if (!esObjeto(item) || typeof item.name !== 'string') return;
-    const unlocked = item.unlocked === true;
-    const fila = { name: textoDe(item.name, 200) || item.name.slice(0, 200), unlocked };
-    if (unlocked) {
+    const unlocked = leerBool(item, 'unlocked', false);
+    if (unlocked.raro) raros += 1;
+    const fila = {
+      name: textoDe(item.name, 200) || item.name.slice(0, 200),
+      unlocked: unlocked.valor === true,
+      unlockedRaro: unlocked.raro,
+    };
+    if (fila.unlocked) {
       desbloqueadas += 1;
       if (nombres.length < MAX_NOMBRES) nombres.push(fila.name);
     }
     if (filas.length < MAX_EXPORT) filas.push(fila);
   });
   avisarRecorte(avisos, recorrido.total, recorrido.vistos, 'Las insignias');
-  return { filas, total: recorrido.total, desbloqueadas, nombres };
+  avisarDescarga(avisos, recorrido.total, filas.length, 'Las insignias');
+  avisarRaros(avisos, raros, 'las insignias');
+  return {
+    filas,
+    total: recorrido.total,
+    desbloqueadas,
+    nombres,
+    nombresCortados: desbloqueadas > nombres.length,
+  };
 }
 
 function leerMejorasReligion(religion, avisos) {
@@ -503,6 +566,8 @@ function leerMejorasReligion(religion, avisos) {
   ];
   const filas = [];
   const activas = [];
+  let activasTotal = 0;
+  let omitidas = 0;
   if (!esObjeto(religion)) return { filas, activas };
   for (const [clave, grupo] of grupos) {
     if (!tiene(religion, clave)) continue;
@@ -514,10 +579,18 @@ function leerMejorasReligion(religion, avisos) {
     for (const fila of leido.filas) {
       const puesta = { ...fila, grupo };
       if (filas.length < MAX_EXPORT) filas.push(puesta);
+      else omitidas += 1;
       const seVe = puesta.raro || (puesta.val != null && puesta.val !== 0) || (puesta.on != null && puesta.on !== 0);
-      if (seVe && activas.length < MAX_PANTALLA) activas.push(puesta);
+      if (seVe) {
+        activasTotal += 1;
+        if (activas.length < MAX_PANTALLA) activas.push(puesta);
+      }
     }
   }
+  if (omitidas > 0) {
+    avisos.agregar(`Ziggurat, religión y pactos: ${omitidas} mejoras no entraron en la descarga. El tope es ${MAX_EXPORT}.`);
+  }
+  avisarPantalla(avisos, activasTotal, activas.length, 'Las mejoras de religión con cantidad');
   return { filas, activas };
 }
 
@@ -529,17 +602,26 @@ function leerPlanetas(lista, avisos) {
     const edificios = [];
     const edificiosVisibles = [];
     if (Array.isArray(item.buildings)) {
+      let leidos = 0;
       for (const edificio of item.buildings) {
         if (!esObjeto(edificio) || typeof edificio.name !== 'string') continue;
+        leidos += 1;
         const val = leerNumero(edificio, 'val', 0);
         const on = leerNumero(edificio, 'on', 0);
         const fila = {
           name: textoDe(edificio.name, 200) || edificio.name.slice(0, 200),
           val: val.valor,
           on: on.valor,
+          valRaro: val.raro,
+          onRaro: on.raro,
         };
         if (edificios.length < 200) edificios.push(fila);
-        if (val.valor != null && val.valor !== 0 && edificiosVisibles.length < 80) edificiosVisibles.push(fila);
+        const seVe = val.raro || on.raro || (val.valor != null && val.valor !== 0);
+        if (seVe && edificiosVisibles.length < 80) edificiosVisibles.push(fila);
+      }
+      if (leidos > edificios.length) {
+        const nombre = textoDe(item.name, 80) || item.name.slice(0, 80);
+        avisos.agregar(`${nombre}: hay ${leidos} edificios. En la descarga van los primeros ${edificios.length}.`);
       }
     }
     const fila = {
@@ -636,8 +718,12 @@ function leerAldea(village, avisos) {
 
 function leerCola(lista, avisos) {
   const filas = [];
+  let invalidos = 0;
   const recorrido = recorrer(lista, MAX_RECORRIDO, (item) => {
-    if (!esObjeto(item)) return;
+    if (!esObjeto(item)) {
+      invalidos += 1;
+      return;
+    }
     if (filas.length >= MAX_PANTALLA) return;
     filas.push({
       name: typeof item.name === 'string' ? (textoDe(item.name, 200) || item.name.slice(0, 200)) : 'sin name',
@@ -646,9 +732,10 @@ function leerCola(lista, avisos) {
       label: typeof item.label === 'string' ? textoDe(item.label, 200) : null,
     });
   });
-  if (Array.isArray(lista) && lista.length > filas.length) {
+  if (Array.isArray(lista) && lista.length > MAX_PANTALLA && filas.length >= MAX_PANTALLA) {
     avisos.agregar(`La cola trae ${lista.length} ítems. En pantalla van los primeros ${filas.length}.`);
   }
+  if (invalidos > 0) avisos.agregar('Hay ítems de la cola que no son un objeto. No los leí.');
   return { filas, total: recorrido.total };
 }
 
@@ -712,8 +799,11 @@ function normalizar(save, sobre, avisos) {
   const paragon = buscarRecurso(recursos.filas, 'paragon');
   const burned = buscarRecurso(recursos.filas, 'burnedParagon');
   const aldea = leerAldea(save.village, avisos);
-  if (poblacion && aldea.total != null && poblacion.valor !== aldea.total) {
-    avisos.agregar(`El recurso kittens vale ${poblacion.valor} y la aldea trae ${aldea.total} gatitos. En el archivo no coinciden.`);
+  if (poblacion && aldea.total != null && (poblacion.valorRaro || poblacion.valor !== aldea.total)) {
+    const cuanto = poblacion.valorRaro || poblacion.valor == null
+      ? 'no es un número'
+      : `vale ${poblacion.valor}`;
+    avisos.agregar(`El recurso kittens ${cuanto} y la aldea trae ${aldea.total} gatitos. En el archivo no coinciden.`);
   }
   if (aldea.lideres > 1) avisos.agregar(`Hay ${aldea.lideres} gatitos con isLeader. Muestro el primero.`);
 
@@ -736,17 +826,27 @@ function normalizar(save, sobre, avisos) {
     : (esObjeto(desafiosNodo) && Array.isArray(desafiosNodo.challenges) ? desafiosNodo.challenges : []);
   const desafios = [];
   let activo = null;
+  let desafiosLeidos = 0;
   recorrer(listaDesafios, MAX_RECORRIDO, (item) => {
     if (!esObjeto(item) || typeof item.name !== 'string') return;
+    desafiosLeidos += 1;
+    const on = leerNumero(item, 'on', null);
+    const active = leerBool(item, 'active', false);
     const fila = {
       name: textoDe(item.name, 80) || item.name.slice(0, 80),
-      on: finito(item.on),
-      active: item.active === true,
+      on: on.valor,
+      onRaro: on.raro,
+      active: active.valor === true,
+      activeRaro: active.raro,
       unlocked: item.unlocked === true,
     };
     if (fila.active && !activo) activo = fila.name;
     if (desafios.length < MAX_EXPORT) desafios.push(fila);
+    if (on.raro || active.raro) {
+      avisos.agregar(`El desafío ${fila.name} trae un on o un active que no es un número o un sí/no. No lo paso a cero.`);
+    }
   });
+  avisarDescarga(avisos, desafiosLeidos, desafios.length, 'Los desafíos');
   const actualViejo = esObjeto(desafiosNodo) && typeof desafiosNodo.currentChallenge === 'string'
     ? textoDe(desafiosNodo.currentChallenge, 80)
     : null;
@@ -759,6 +859,9 @@ function normalizar(save, sobre, avisos) {
   const tiempo = esObjeto(save.time) ? save.time : null;
   const programas = espacio ? leerCatalogo(espacio.programs, avisos, 'Los programas', ['val', 'on', 'unlocked']) : null;
   const planetas = espacio ? leerPlanetas(espacio.planets, avisos) : { filas: [], visibles: [] };
+  let edificiosPlaneta = 0;
+  for (const planeta of planetas.filas) edificiosPlaneta += planeta.edificios.length;
+  avisarDescarga(avisos, edificiosPlaneta, Math.min(edificiosPlaneta, MAX_EXPORT), 'Los edificios de los planetas');
   const vsu = tiempo && Array.isArray(tiempo.vsu) ? tiempo.vsu : [];
   const crio = vsu.find((item) => esObjeto(item) && item.name === 'cryochambers') || null;
   const usadas = vsu.find((item) => esObjeto(item) && item.name === 'usedCryochambers') || null;
@@ -779,21 +882,33 @@ function normalizar(save, sobre, avisos) {
 
   const razas = [];
   const razasVisibles = [];
+  let razasLeidas = 0;
   const diplomacy = esObjeto(save.diplomacy) ? save.diplomacy : null;
   if (diplomacy && tiene(diplomacy, 'races')) {
     if (!Array.isArray(diplomacy.races)) avisos.agregar('diplomacy.races no es una lista.');
     else {
       for (const raza of diplomacy.races) {
         if (!esObjeto(raza) || typeof raza.name !== 'string') continue;
+        razasLeidas += 1;
+        const unlocked = leerBool(raza, 'unlocked', false);
+        const embassy = leerNumero(raza, 'embassyLevel', null);
+        const energy = leerNumero(raza, 'energy', null);
+        if (unlocked.raro || embassy.raro || energy.raro) {
+          avisos.agregar(`La raza ${textoDe(raza.name, 80) || raza.name.slice(0, 80)} trae un valor que no es un número o un sí/no. No lo paso a cero.`);
+        }
         const fila = {
           name: textoDe(raza.name, 80) || raza.name.slice(0, 80),
-          unlocked: raza.unlocked === true,
-          embassy: finito(raza.embassyLevel),
-          energy: finito(raza.energy),
+          unlocked: unlocked.valor === true,
+          unlockedRaro: unlocked.raro,
+          embassy: embassy.valor,
+          embassyRaro: embassy.raro,
+          energy: energy.valor,
+          energyRaro: energy.raro,
         };
         if (razas.length < MAX_EXPORT) razas.push(fila);
-        if (fila.unlocked && razasVisibles.length < MAX_PANTALLA) razasVisibles.push(fila);
+        if ((fila.unlocked || fila.unlockedRaro) && razasVisibles.length < MAX_PANTALLA) razasVisibles.push(fila);
       }
+      avisarDescarga(avisos, razasLeidas, razas.length, 'Las razas');
     }
   }
 
@@ -808,6 +923,9 @@ function normalizar(save, sobre, avisos) {
   const faccion = vacio && (typeof vacio.faction === 'string' || vacio.faction === null)
     ? vacio.faction
     : (vacio && tiene(vacio, 'faction') ? null : undefined);
+  if (vacio && tiene(vacio, 'faction') && typeof vacio.faction !== 'string' && vacio.faction !== null) {
+    avisos.agregar('void.faction no es un texto ni null. No lo muestro como si fuera una facción.');
+  }
 
   let polucion = null;
   let polucionPresente = false;
@@ -984,7 +1102,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     filas: (datos.recursos?.visibles || []).map((fila) => ({
       nombre: { texto: fila.name },
       valor: celdaNumero(fila.valor, fila.valorRaro),
-      unlocked: { texto: fila.unlocked ? 'sí' : 'no' },
+      unlocked: { texto: siNo(fila.unlocked, fila.unlockedRaro) },
     })),
   };
 
@@ -1004,9 +1122,9 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     ],
     filas: (datos.edificios?.visibles || []).map((fila) => ({
       nombre: { texto: fila.name },
-      val: celdaNumero(fila.val, fila.raro && fila.val == null),
-      on: celdaNumero(fila.on, false),
-      stage: fila.stage ? { numero: fila.stage } : { texto: '' },
+      val: celdaNumero(fila.val, fila.valRaro),
+      on: celdaNumero(fila.on, fila.onRaro),
+      stage: fila.stageRaro ? { texto: 'no es un número' } : (fila.stage ? { numero: fila.stage } : { texto: '' }),
     })),
   };
 
@@ -1021,7 +1139,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
       lider.rasgo,
       lider.oficio ? `oficio ${lider.oficio}` : 'sin oficio',
       lider.exp == null ? null : `exp ${formatear(lider.exp)}`,
-      lider.conSemilla ? 'Tiene semilla: el juego regenera los datos y acá se muestra el ssn.' : null,
+      lider.conSemilla ? 'Tiene semilla. El juego regenera los datos desde ahí; acá no. Si el save trae el nombre, se usa ese. Si no, sale del ssn.' : null,
     ].filter(Boolean).join(' · ');
     itemsAldea.push({ etiqueta: 'Líder', texto: lider.visible, detalle });
   } else {
@@ -1055,9 +1173,9 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     nota: 'La lista es la de los name con researched. En una política bloqueada, el name lo dice. El total es el largo del array del archivo, no un catálogo aparte.',
     grupos: [
       grupo('Tecnologías', datos.techs?.investigadas, datos.techs?.total, datos.techs?.nombres, datos.techs?.nombresCortados ? `En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''),
-      grupo('Políticas', datos.policies?.investigadas, datos.policies?.total, datos.policies?.nombres, `${datos.policies?.bloqueadas || 0} bloqueadas en el array.`),
-      grupo('Taller', datos.upgrades?.investigadas, datos.upgrades?.total, datos.upgrades?.nombres, ''),
-      grupo('Mejoras cebra', datos.cebras?.investigadas, datos.cebras?.total, datos.cebras?.nombres, ''),
+      grupo('Políticas', datos.policies?.investigadas, datos.policies?.total, datos.policies?.nombres, `${datos.policies?.bloqueadas || 0} bloqueadas en el array.${datos.policies?.nombresCortados ? ` En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''}`),
+      grupo('Taller', datos.upgrades?.investigadas, datos.upgrades?.total, datos.upgrades?.nombres, datos.upgrades?.nombresCortados ? `En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''),
+      grupo('Mejoras cebra', datos.cebras?.investigadas, datos.cebras?.total, datos.cebras?.nombres, datos.cebras?.nombresCortados ? `En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''),
     ],
   };
 
@@ -1089,8 +1207,8 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     filas: (datos.religion?.mejoras?.activas || []).map((fila) => ({
       grupo: { texto: fila.grupo },
       nombre: { texto: fila.name },
-      val: celdaNumero(fila.val, false),
-      on: celdaNumero(fila.on, false),
+      val: celdaNumero(fila.val, fila.valRaro),
+      on: celdaNumero(fila.on, fila.onRaro),
     })),
   };
 
@@ -1101,8 +1219,8 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     filasEspacio.push({
       tipo: { texto: 'programa' },
       nombre: { texto: programa.name },
-      cantidad: celdaNumero(programa.val, false),
-      nota: { texto: programa.on ? `encendido ${formatear(programa.on)}` : '' },
+      cantidad: celdaNumero(programa.val, programa.valRaro),
+      nota: { texto: programa.onRaro ? 'encendido no es un número' : (programa.on ? `encendido ${formatear(programa.on)}` : '') },
     });
   }
   for (const planeta of datos.planetas?.visibles || []) {
@@ -1121,7 +1239,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
       filasEspacio.push({
         tipo: { texto: 'edificio' },
         nombre: { texto: edificio.name },
-        cantidad: celdaNumero(edificio.val, false),
+        cantidad: celdaNumero(edificio.val, edificio.valRaro),
         nota: { texto: `en ${planeta.name}` },
       });
     }
@@ -1185,16 +1303,20 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     });
   }
 
-  const itemsDesafio = (datos.desafios || []).map((fila) => ({
+  const desafiosTodos = datos.desafios || [];
+  const desafiosPantalla = desafiosTodos.slice(0, MAX_PANTALLA);
+  const itemsDesafio = desafiosPantalla.map((fila) => ({
     titulo: fila.name,
-    marca: fila.active ? 'activo' : (fila.on ? `${fila.on} veces` : 'inactivo'),
+    marca: fila.activeRaro
+      ? 'active no es un sí/no'
+      : (fila.active ? 'activo' : (fila.onRaro ? 'on no es un número' : (fila.on ? `${fila.on} veces` : 'inactivo'))),
     detalle: fila.on != null && fila.active ? `Completado ${formatear(fila.on)} ${fila.on === 1 ? 'vez' : 'veces'}.` : '',
   }));
   paneles.push({
     id: 'desafios',
     tipo: 'lista',
     titulo: 'Desafíos',
-    nota: 'on es las veces completado. active es el que está en curso. ironWill de acá y game.ironWill son dos flags: pueden no coincidir.',
+    nota: `on es las veces completado. active es el que está en curso. ironWill de acá y game.ironWill son dos flags: pueden no coincidir.${desafiosTodos.length > desafiosPantalla.length ? ` En pantalla van los primeros ${desafiosPantalla.length}. El resto está en la descarga.` : ''}`,
     vacio: 'Esta partida no trae desafíos.',
     items: itemsDesafio,
   });
@@ -1222,13 +1344,14 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     });
   }
 
+  const estadisticasPantalla = estadisticasEnPantalla(datos);
   paneles.push({
     id: 'prestigio',
     tipo: 'progreso',
     titulo: 'Prestigio',
     nota: 'Perks con researched. El name se muestra como está, faltas de ortografía incluidas.',
     grupos: [
-      grupo('Perks', datos.perks?.investigadas, datos.perks?.total, datos.perks?.nombres, ''),
+      grupo('Perks', datos.perks?.investigadas, datos.perks?.total, datos.perks?.nombres, datos.perks?.nombresCortados ? `En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''),
     ],
   }, {
     id: 'logros',
@@ -1236,8 +1359,8 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     titulo: 'Logros',
     nota: 'unlocked sobre el total del array. Si tiene estrella, el name lo dice. Las insignias desbloqueadas van en la segunda barra.',
     grupos: [
-      grupo('Logros', datos.logros?.desbloqueados, datos.logros?.total, datos.logros?.nombres, ''),
-      grupo('Insignias', datos.insignias?.desbloqueadas, datos.insignias?.total, datos.insignias?.nombres, ''),
+      grupo('Logros', datos.logros?.desbloqueados, datos.logros?.total, datos.logros?.nombres, datos.logros?.nombresCortados ? `En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''),
+      grupo('Insignias', datos.insignias?.desbloqueadas, datos.insignias?.total, datos.insignias?.nombres, datos.insignias?.nombresCortados ? `En pantalla van los primeros ${MAX_NOMBRES} nombres.` : ''),
     ],
   }, {
     id: 'diplomacia',
@@ -1251,34 +1374,45 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     ],
     filas: (datos.razasVisibles || []).map((fila) => ({
       nombre: { texto: fila.name },
-      embassy: celdaNumero(fila.embassy, false),
-      energy: fila.energy ? { numero: fila.energy } : { texto: '' },
+      embassy: celdaNumero(fila.embassy, fila.embassyRaro),
+      energy: fila.energyRaro ? { texto: 'no es un número' } : (fila.energy ? { numero: fila.energy } : { texto: '' }),
     })),
   }, {
     id: 'estadisticas',
     tipo: 'tabla',
     titulo: 'Estadísticas',
-    nota: 'El val guardado. averageKittens y timePlayed pueden estar en 0: el juego los recalcula al mostrarlos. transcendenceTier de esta tabla es otro campo que el de religión.',
+    nota: `El val guardado. averageKittens y timePlayed pueden estar en 0: el juego los recalcula al mostrarlos. transcendenceTier de esta tabla es otro campo que el de religión.${estadisticasPantalla.extra}`,
     columnas: [
       { id: 'tramo', etiqueta: 'Tramo' },
       { id: 'nombre', etiqueta: 'Nombre' },
       { id: 'valor', etiqueta: 'Valor' },
     ],
-    filas: [
-      ...(datos.stats?.filas || []).map((fila) => ({
-        tramo: { texto: 'partida' },
-        nombre: { texto: fila.name },
-        valor: celdaNumero(fila.val, fila.raro),
-      })),
-      ...(datos.statsActual?.filas || []).map((fila) => ({
-        tramo: { texto: 'actual' },
-        nombre: { texto: fila.name },
-        valor: celdaNumero(fila.val, fila.raro),
-      })),
-    ],
+    filas: estadisticasPantalla.filas,
   });
 
   return paneles;
+}
+
+function estadisticasEnPantalla(datos) {
+  const filas = [
+    ...(datos.stats?.filas || []).map((fila) => ({
+      tramo: { texto: 'partida' },
+      nombre: { texto: fila.name },
+      valor: celdaNumero(fila.val, fila.valRaro || fila.raro),
+    })),
+    ...(datos.statsActual?.filas || []).map((fila) => ({
+      tramo: { texto: 'actual' },
+      nombre: { texto: fila.name },
+      valor: celdaNumero(fila.val, fila.valRaro || fila.raro),
+    })),
+  ];
+  const visibles = filas.slice(0, MAX_PANTALLA);
+  return {
+    filas: visibles,
+    extra: filas.length > visibles.length
+      ? ` En pantalla van las primeras ${visibles.length}. El resto está en la descarga.`
+      : '',
+  };
 }
 
 function campo(etiqueta, valor, tipo, nota) {
@@ -1345,8 +1479,8 @@ export function armarExportacion(datos) {
           filas: (datos.recursos?.filas || []).map((fila) => ({
             nombre: fila.name,
             valor: fila.valor,
-            unlocked: fila.unlocked ? 'sí' : 'no',
-            oculto: fila.oculto == null ? '' : siNo(fila.oculto),
+            unlocked: siNo(fila.unlocked, fila.unlockedRaro),
+            oculto: fila.ocultoPresente ? siNo(fila.oculto, fila.ocultoRaro) : '',
           })),
         },
       },
@@ -1365,11 +1499,11 @@ export function armarExportacion(datos) {
           ],
           filas: (datos.edificios?.filas || []).map((fila) => ({
             nombre: fila.name,
-            val: fila.val,
-            on: fila.on,
-            stage: fila.stage,
-            unlocked: siNo(fila.unlocked),
-            jammed: siNo(fila.jammed),
+            val: fila.valRaro ? 'no es un número' : fila.val,
+            on: fila.onRaro ? 'no es un número' : fila.on,
+            stage: fila.stageRaro ? 'no es un número' : fila.stage,
+            unlocked: siNo(fila.unlocked, fila.unlockedRaro),
+            jammed: siNo(fila.jammed, fila.jammedRaro),
           })),
         },
       },
@@ -1498,6 +1632,20 @@ export function armarExportacion(datos) {
         },
       },
       {
+        id: 'edificios-planetas',
+        titulo: 'Edificios de los planetas',
+        nota: 'Incluye los de cantidad 0. En la hoguera un cero se omite al guardar; en el espacio el filtro lo escribe.',
+        tabla: {
+          columnas: [
+            { id: 'planeta', etiqueta: 'Planeta', tipo: 'texto' },
+            { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto' },
+            { id: 'val', etiqueta: 'Cantidad', tipo: 'numero' },
+            { id: 'on', etiqueta: 'Encendido', tipo: 'numero' },
+          ],
+          filas: filasEdificiosPlaneta(datos.planetas),
+        },
+      },
+      {
         id: 'tiempo',
         titulo: 'Tiempo',
         campos: [
@@ -1558,8 +1706,8 @@ export function armarExportacion(datos) {
           ],
           filas: (datos.logros?.filas || []).map((fila) => ({
             nombre: fila.name,
-            unlocked: fila.unlocked ? 'sí' : 'no',
-            estrella: fila.estrella ? 'sí' : 'no',
+            unlocked: siNo(fila.unlocked, fila.unlockedRaro),
+            estrella: siNo(fila.estrella, fila.estrellaRaro),
           })),
         },
       },
@@ -1573,7 +1721,7 @@ export function armarExportacion(datos) {
           ],
           filas: (datos.insignias?.filas || []).map((fila) => ({
             nombre: fila.name,
-            unlocked: fila.unlocked ? 'sí' : 'no',
+            unlocked: siNo(fila.unlocked, fila.unlockedRaro),
           })),
         },
       },
@@ -1589,9 +1737,9 @@ export function armarExportacion(datos) {
           ],
           filas: (datos.razas || []).map((fila) => ({
             nombre: fila.name,
-            unlocked: fila.unlocked ? 'sí' : 'no',
-            embassy: fila.embassy,
-            energy: fila.energy,
+            unlocked: siNo(fila.unlocked, fila.unlockedRaro),
+            embassy: fila.embassyRaro ? 'no es un número' : fila.embassy,
+            energy: fila.energyRaro ? 'no es un número' : fila.energy,
           })),
         },
       },
@@ -1639,6 +1787,22 @@ export function armarExportacion(datos) {
   };
 }
 
+function filasEdificiosPlaneta(planetas) {
+  const filas = [];
+  for (const planeta of planetas?.filas || []) {
+    for (const edificio of planeta.edificios || []) {
+      if (filas.length >= MAX_EXPORT) return filas;
+      filas.push({
+        planeta: planeta.name,
+        nombre: edificio.name,
+        val: edificio.valRaro ? 'no es un número' : edificio.val,
+        on: edificio.onRaro ? 'no es un número' : edificio.on,
+      });
+    }
+  }
+  return filas;
+}
+
 function seccionCatalogo(id, titulo, catalogo, extras) {
   const columnas = [{ id: 'nombre', etiqueta: 'Nombre', tipo: 'texto' }];
   for (const [clave, etiqueta] of extras) {
@@ -1649,7 +1813,8 @@ function seccionCatalogo(id, titulo, catalogo, extras) {
     const salida = { nombre: fila.name };
     for (const [clave] of extras) {
       const bool = clave === 'researched' || clave === 'unlocked' || clave === 'blocked' || clave === 'active';
-      salida[clave] = bool ? siNo(fila[clave]) : fila[clave];
+      const raro = fila[`${clave}Raro`] === true;
+      salida[clave] = bool ? siNo(fila[clave], raro) : (raro ? 'no es un número' : fila[clave]);
     }
     return salida;
   });

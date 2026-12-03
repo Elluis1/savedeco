@@ -366,6 +366,8 @@ test('los paneles muestran la partida y escapan el texto del save', () => {
   assert.ok(texto.includes('Silk'));
   assert.ok(texto.includes('claveRara'));
   assert.ok(texto.includes('alert(1)'));
+  assert.ok(texto.includes('sattelite'));
+  assert.ok(texto.includes('spaceElevator'));
 });
 
 test('el ssn de un gatito empaqueta siete enteros con offset 100', () => {

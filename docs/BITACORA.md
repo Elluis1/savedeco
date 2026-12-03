@@ -2,6 +2,21 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-03 — Revisión del PR 12
+
+Revisión independiente del lector de Kittens Game. `node --test` sigue en verde (97) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se migra ni se reescribe la partida. `telemetry.guid` no entra a los paneles ni a la descarga. El mensaje del día, los nombres y el rótulo de la cola salen escapados.
+
+En la misma rama corregí cuatro cosas chicas:
+
+- Un `unlocked` que no es sí/no se veía como «no», y un `on` o un `stage` que no es número se veía como si no viniera. El aviso decía que esos puestos quedaban marcados. Ahora la celda dice «no es un sí/no» o «no es un número», y no se pasan a cero.
+- Si el recurso `kittens` no es un número, el aviso decía «vale null». Ahora dice que no es un número.
+- Un catálogo de más de 2.000 filas se cortaba en la descarga sin decirlo, y la pantalla de estadísticas o de desafíos podía dibujar esas 2.000. Ahora se avisa, y en pantalla van las primeras 400. El «trae» de ese aviso no concordaba con el plural: quedó «hay».
+- Los edificios de un planeta, también los de cantidad 0, no entraban en la descarga. `sattelite` en cero se perdía. Ahora van en una sección propia, con el mismo tope.
+
+PR: https://github.com/Elluis1/savedeco/pull/12
+
+Próximos pasos: los mismos de la entrada de abajo.
+
 ## 2026-12-03 — Savedeco
 
 Escribí el lector de Kittens Game. Cookie Clicker ya tenía la promesa, los devoradores, Papá Noel, los renos, la bóveda, los volúmenes, la leche, las auras y el dragón. El formato de Kittens estaba documentado y el lector no.

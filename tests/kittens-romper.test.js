@@ -121,7 +121,7 @@ test('un save enorme de recursos se recorta y uno de basura no se descomprime', 
   assert.equal(resultado.ok, true, resultado.error);
   assert.ok(resultado.datos.recursos.visibles.length <= 400);
   assert.ok(resultado.datos.recursos.visibles.some((fila) => fila.name === 'recurso0'));
-  assert.ok(resultado.advertencias.some((aviso) => aviso.includes('primeros')));
+  assert.ok(resultado.advertencias.some((aviso) => aviso.includes('descarga')));
   assert.ok(ms < 2_000, `tardó ${ms.toFixed(0)} ms`);
 
   const basura = 'A'.repeat(2_000_000);
@@ -162,6 +162,39 @@ test('un Base64 inflado devuelve null antes de armar un string enorme', () => {
   const ms = performance.now() - inicio;
   assert.ok(plano == null || plano.length < 6_000_000);
   assert.ok(ms < 2_000, `tardó ${ms.toFixed(0)} ms`);
+});
+
+test('un sí/no o un número que no lo es queda marcado y no pasa a cero', () => {
+  const resultado = decodificar(JSON.stringify({
+    saveVersion: 15,
+    resources: [
+      { name: 'kittens', value: 'dos', unlocked: 'sí' },
+      { name: 'catnip', value: 4, unlocked: true },
+    ],
+    village: { kittens: [{ name: 'Uno', surname: 'Paws' }] },
+    buildings: [{ name: 'field', val: 2, on: 'prendido', stage: 'alto' }],
+  }));
+  assert.equal(resultado.ok, true, resultado.error);
+  assert.equal(resultado.datos.recursos.visibles[0].unlockedRaro, true);
+  assert.equal(resultado.datos.recursos.visibles[0].unlocked, false);
+  assert.ok(resultado.advertencias.some((aviso) => aviso.includes('no es un número') && aviso.includes('no coinciden')));
+  assert.equal(resultado.advertencias.some((aviso) => aviso.includes('vale null')), false);
+  const html = renderizarPaneles(resultado.paneles, (valor) => String(valor));
+  assert.ok(html.includes('no es un sí/no'));
+  assert.ok(html.includes('no es un número'));
+  assert.equal(html.includes('>prendido<'), false);
+});
+
+test('un catálogo que no entra entero avisa el recorte de la descarga', () => {
+  const stats = [];
+  for (let i = 0; i < 2_500; i += 1) stats.push({ name: `stat${i}`, val: 1 });
+  const resultado = decodificar(JSON.stringify({ saveVersion: 15, stats }));
+  assert.equal(resultado.ok, true, resultado.error);
+  assert.equal(resultado.datos.stats.filas.length, 2_000);
+  assert.ok(resultado.advertencias.some((aviso) => aviso.includes('Las estadísticas') && aviso.includes('descarga')));
+  const html = renderizarPaneles(resultado.paneles, (valor) => String(valor));
+  assert.equal(html.includes('stat2499'), false);
+  assert.ok(html.includes('descarga'));
 });
 
 test('un objeto vacío y un save mínimo no se confunden', () => {
