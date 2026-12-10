@@ -30,15 +30,15 @@
           </select>
         </label>
       </div>
-      <textarea id="codigo" rows="8" spellcheck="false" autocomplete="off" placeholder="Pegá acá el código, o subí el archivo .txt de la partida."></textarea>
+      <textarea id="codigo" rows="8" spellcheck="false" autocomplete="off" placeholder="Pegá acá el código, o subí el archivo de la partida."></textarea>
       <div class="acciones">
         <label class="boton boton-secundario">
           Subir archivo
-          <input id="archivo" type="file" accept=".txt,text/plain">
+          <input id="archivo" type="file" accept=".txt,.plr,.wld,.bak,.map,.tplr,.twld,text/plain">
         </label>
         <button class="boton boton-principal" type="submit">Decodificar</button>
       </div>
-      <p class="ayuda">Por ahora leemos <span id="juegos">Cookie Clicker y Kittens Game</span>. Si el código viene con <code>%21END%21</code> o con saltos de línea, también sirve.</p>
+      <p class="ayuda">Por ahora leemos <span id="juegos">Cookie Clicker, Kittens Game y Terraria</span>. El código de un export puede traer <code>%21END%21</code> o saltos de línea. Terraria entra como archivo <code>.plr</code> o <code>.wld</code>.</p>
     </form>
 
     <div id="resultado" class="resultado" aria-live="polite"></div>

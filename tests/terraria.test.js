@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { cifrarPersonaje, escribirMundo, escribirPersonaje } from './armar-terraria.js';
+import { Cursor } from '../js/lectores/terraria/cursor.js';
+import { planArchivo, decodificarBinario } from '../js/lectores/terraria/index.js';
+import { leerPersonaje } from '../js/lectores/terraria/personaje.js';
+import { armarArchivo } from '../js/nucleo/exportar.js';
+import { renderizarPaneles } from '../js/nucleo/paneles.js';
+import '../js/lectores/indice.js';
+
+const JUGADO = 3661n * 10_000_000n;
+const CREACION = (BigInt(Date.UTC(2020, 0, 1)) * 10000n) + 621355968000000000n | (1n << 62n);
+
+function mundoDe(opciones) {
+  const armado = escribirMundo(opciones);
+  return decodificarBinario({
+    nombre: opciones?.magic === 'xindong' ? 'china.wld' : 'isla.wld',
+    bytes: armado.archivo.subarray(0, armado.hasta),
+    tamano: armado.archivo.length,
+    pie: armado.pie,
+  });
+}
+
+test('un .plr 279 cifrado muestra el personaje y no los nombres de ítem', async () => {
+  const plano = escribirPersonaje({
+    nombre: 'Ada',
+    dificultad: 3,
+    jugado: JUGADO,
+    vida: 100,
+    vidaMax: 400,
+    mana: 20,
+    manaMax: 200,
+    casco: 10,
+    prefijoCasco: 2,
+    item: { id: 42, cantidad: 3, prefijo: 5, favorito: true },
+    buff: { id: 1, ticks: 120 },
+    spawns: [{ x: 10, y: 20, id: 7, mundo: 'Cala' }],
+    investigacion: [{ nombre: 'IronPickaxe', cantidad: 4 }],
+    muertes: 2,
+    muertesJugador: 3,
+    vagoneta: 2,
+    boveda: 1,
+    golf: 15,
+    pescador: 6,
+  });
+  assert.equal(plano[24], 3);
+  assert.equal(new TextDecoder().decode(plano.subarray(25, 28)), 'Ada');
+
+  const cifrado = await cifrarPersonaje(plano);
+  assert.equal(cifrado.byteLength % 16, 0);
+  const resultado = await decodificarBinario({ nombre: 'Ada.plr', bytes: cifrado, tamano: cifrado.length });
+  assert.equal(resultado.ok, true, resultado.error);
+  assert.equal(resultado.juego, 'terraria');
+  assert.equal(resultado.datos.nombre, 'Ada');
+  assert.equal(resultado.datos.dificultad, 3);
+  assert.equal(resultado.datos.vida, 100);
+  assert.equal(resultado.datos.vidaMax, 400);
+  assert.equal(resultado.datos.muertes, 2);
+  assert.equal(resultado.datos.muertesJugador, 3);
+  assert.equal(resultado.datos.buffs.length, 44);
+  assert.equal(resultado.datos.spawns[0].mundo, 'Cala');
+  assert.equal(resultado.datos.investigacion[0].nombre, 'IronPickaxe');
+  assert.equal(resultado.datos.vagoneta, 2);
+  assert.equal(resultado.datos.bovedaInfo, 1);
+  assert.equal(resultado.datos.loadouts.indice, 0);
+  assert.equal(resultado.datos.mochila[0].id, 42);
+  assert.equal(resultado.datos.mochila[0].favorito, true);
+  assert.equal(resultado.datos.equipo[0].id, 10);
+  assert.equal(resultado.datos.sobrante, 0);
+
+  const html = renderizarPaneles(resultado.paneles, (n) => String(n));
+  assert.match(html, /viaje/);
+  assert.match(html, /1 h/);
+  assert.match(html, /ítem 42/);
+  assert.match(html, /IronPickaxe/);
+  assert.equal(html.includes('Iron Pickaxe'), false);
+  assert.match(html, /2 s/);
+});
+
+test('un personaje 225 no lee las muertes ni 44 buffs', () => {
+  const plano = escribirPersonaje({
+    release: 225,
+    spawns: [{ x: 3, y: 4, id: 1, mundo: 'Cala' }],
+    buff: { id: 8, ticks: 60 },
+    investigacion: [{ nombre: 'Wood', cantidad: 1 }],
+  });
+  const resultado = leerPersonaje(plano);
+  assert.equal(resultado.ok, true, resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.spawns[0].mundo, 'Cala');
+  assert.equal(resultado.datos.muertes, null);
+  assert.equal(resultado.datos.buffs.length, 22);
+  assert.equal(resultado.datos.buffs[0].id, 8);
+  assert.equal(resultado.datos.loadouts, null);
+  assert.equal(resultado.datos.vagoneta, null);
+  assert.equal(resultado.datos.antorchas, null);
+  assert.equal(resultado.datos.investigacion[0].nombre, 'Wood');
+  assert.equal(resultado.datos.sobrante, 0);
+});
+
+test('un .wld 279 cae en el puntero y no lee bloques', async () => {
+  const armado = escribirMundo({
+    nombre: 'Isla',
+    semilla: 'abc',
+    modo: 1,
+    ancho: 4200,
+    alto: 1200,
+    carmesi: true,
+    duro: true,
+    ojo: true,
+    deerclops: true,
+    relojLunar: 9,
+    anglers: ['a'.repeat(130)],
+    creacion: CREACION,
+    favorito: 1n,
+  });
+  assert.equal(armado.archivo[72], 4);
+  assert.equal(new TextDecoder().decode(armado.archivo.subarray(73, 77)), 'Isla');
+
+  const resultado = await mundoDe({
+    nombre: 'Isla',
+    semilla: 'abc',
+    modo: 1,
+    ancho: 4200,
+    alto: 1200,
+    carmesi: true,
+    duro: true,
+    ojo: true,
+    deerclops: true,
+    relojLunar: 9,
+    anglers: ['a'.repeat(130)],
+    creacion: CREACION,
+    favorito: 1n,
+  });
+  assert.equal(resultado.ok, true, resultado.error || resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.cabeceraOk, true, resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.desconocidos, 0);
+  assert.equal(resultado.datos.nombre, 'Isla');
+  assert.equal(resultado.datos.semilla, 'abc');
+  assert.equal(resultado.datos.ancho, 4200);
+  assert.equal(resultado.datos.alto, 1200);
+  assert.equal(resultado.datos.modo, 1);
+  assert.equal(resultado.datos.carmesi, true);
+  assert.equal(resultado.datos.duro, true);
+  assert.equal(resultado.datos.jefes.ojo, true);
+  assert.equal(resultado.datos.jefes.deerclops, true);
+  assert.equal(resultado.datos.relojLunar, 9);
+  assert.equal(resultado.datos.angler[0].length, 130);
+  assert.equal(resultado.datos.ultimo, null);
+  assert.equal(resultado.datos.manifest, null);
+  assert.equal(resultado.datos.pie.coincide, true);
+  assert.equal(resultado.datos.secciones[1].bytes, 0);
+  assert.match(resultado.version, /1\.4\.4\.9/);
+
+  const html = renderizarPaneles(resultado.paneles, (n) => String(n));
+  assert.match(html, /Isla/);
+  assert.match(html, /chico/);
+  assert.match(html, /experto/);
+  assert.match(html, /carmesí/);
+  assert.match(html, /Deerclops/);
+  assert.match(html, /no los leímos/);
+  assert.match(html, /2020/);
+
+  const archivo = armarArchivo(resultado, 'texto', { ahora: new Date('2026-12-10T00:00:00Z') });
+  assert.match(archivo.contenido, /Isla/);
+  assert.match(archivo.nombre, /Isla/);
+  assert.equal(archivo.contenido.includes('<script'), false);
+});
+
+test('un mundo 315 trae manifest y el 329 trae NoSpiders', async () => {
+  const v315 = await mundoDe({
+    release: 315,
+    manifest: 'hola',
+    infectada: true,
+    meteoros: 3,
+    monedas: 4,
+    mazmorrasDobles: true,
+    ultimo: CREACION,
+  });
+  assert.equal(v315.ok, true, v315.error || v315.advertencias.join(' | '));
+  assert.equal(v315.datos.cabeceraOk, true, v315.advertencias.join(' | '));
+  assert.equal(v315.datos.manifest, 'hola');
+  assert.equal(v315.datos.semillas.infectada, true);
+  assert.equal(v315.datos.meteoros, 3);
+  assert.equal(v315.datos.monedas, 4);
+  assert.equal(v315.datos.semillas.mazmorrasDobles, true);
+  assert.equal(v315.datos.semillas.noSpiders, undefined);
+  assert.equal(v315.datos.desconocidos, 0);
+  assert.equal(v315.advertencias.some((aviso) => aviso.includes('318')), false);
+
+  const v329 = await mundoDe({
+    release: 329,
+    manifest: 'fin',
+    noSpiders: true,
+  });
+  assert.equal(v329.ok, true, v329.error || v329.advertencias.join(' | '));
+  assert.equal(v329.datos.cabeceraOk, true, v329.advertencias.join(' | '));
+  assert.equal(v329.datos.manifest, 'fin');
+  assert.equal(v329.datos.semillas.noSpiders, true);
+  assert.match(v329.version, /1\.4\.6/);
+  assert.ok(v329.advertencias.some((aviso) => aviso.includes('318')));
+
+  const v325 = await mundoDe({ release: 325, manifest: 'medio' });
+  assert.equal(v325.ok, true, v325.error || v325.advertencias.join(' | '));
+  assert.equal(v325.datos.cabeceraOk, true, v325.advertencias.join(' | '));
+  assert.match(v325.version, /1\.4\.5\.7/);
+  assert.equal(v325.datos.semillas.noSpiders, undefined);
+  assert.ok(v325.advertencias.some((aviso) => aviso.includes('318')));
+});
+
+test('un subarray lee el entero en el mismo lugar que el byte', () => {
+  const buf = new Uint8Array(16);
+  new DataView(buf.buffer).setInt32(8, 16909060, true);
+  buf[12] = 0x41;
+  const c = new Cursor(buf.subarray(8, 13));
+  assert.equal(c.i32(), 16909060);
+  assert.equal(c.u8(), 0x41);
+  assert.equal(c.corte, null);
+});
+
+test('xindong se lee como mundo y un 1.2 no se abre', async () => {
+  const china = await mundoDe({ magic: 'xindong', nombre: 'Sur' });
+  assert.equal(china.ok, true, china.error);
+  assert.equal(china.datos.nombre, 'Sur');
+  assert.ok(china.advertencias.some((aviso) => aviso.includes('xindong')));
+
+  const viejo = await decodificarBinario({
+    nombre: 'viejo.wld',
+    bytes: Uint8Array.of(102, 0, 0, 0),
+    tamano: 4,
+  });
+  assert.equal(viejo.ok, false);
+  assert.match(viejo.error, /1\.2/);
+
+  const unoTres = escribirMundo({ release: 146, nombre: 'Media' });
+  const resultado = await decodificarBinario({
+    nombre: 'media.wld',
+    bytes: unoTres.archivo.subarray(0, 32),
+    tamano: unoTres.archivo.length,
+  });
+  assert.equal(resultado.ok, false);
+  assert.match(resultado.error, /anterior a la 1\.4/);
+});
+
+test('el plan de un mundo grande pide la cabecera y un pedazo del pie', () => {
+  const punteros = Array.from({ length: 11 }, () => 5000);
+  punteros[0] = 72;
+  punteros[10] = 70_000_000;
+  const e = new Uint8Array(80);
+  const vista = new DataView(e.buffer);
+  vista.setInt32(0, 279, true);
+  e.set(new TextEncoder().encode('relogic'), 4);
+  e[11] = 2;
+  vista.setInt16(24, 11, true);
+  punteros.forEach((puntero, indice) => vista.setInt32(26 + indice * 4, puntero, true));
+  const plan = planArchivo('grande.wld', 80_000_000, e);
+  assert.equal(plan.modo, 'mundo');
+  assert.equal(plan.hasta, 5000);
+  assert.equal(plan.pie.desde, 70_000_000);
+  assert.equal(plan.pie.hasta - plan.pie.desde, 4096);
+
+  const enorme = new Uint8Array(e);
+  new DataView(enorme.buffer).setInt32(30, 2_000_000_000, true);
+  const rechazado = planArchivo('enorme.wld', 3_000_000_000, enorme);
+  assert.equal(rechazado.modo, 'error');
+  assert.equal(rechazado.hasta, undefined);
+});

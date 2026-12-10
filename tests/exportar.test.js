@@ -312,7 +312,7 @@ test('un nombre con acentos, comillas, fórmula y HTML sale crudo y el CSV lo es
 test('un lector sin exportación propia hereda los archivos desde los paneles', () => {
   const resultado = {
     ok: true,
-    juego: 'terraria',
+    juego: 'sin-exportar',
     nombreJuego: 'Terraria',
     version: '1.4.4',
     advertencias: ['El mundo vino sin semilla.'],
@@ -360,7 +360,7 @@ test('un lector sin exportación propia hereda los archivos desde los paneles', 
   assert.ok(gel);
   assert.ok(gel.includes('2'));
   const json = JSON.parse(armarJson(documento));
-  assert.equal(json.idJuego, 'terraria');
+  assert.equal(json.idJuego, 'sin-exportar');
   assert.equal(json.version, '1.4.4');
   assert.equal(json.advertencias[0], 'El mundo vino sin semilla.');
 });
