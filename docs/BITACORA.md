@@ -2,6 +2,19 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-10 — Revisión del PR 13
+
+Revisión independiente del lector de Terraria. `node --test` sigue en verde (112) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida: el `.plr` solo se descifra. El nombre, la semilla y la investigación salen escapados.
+
+En la misma rama corregí dos cosas chicas:
+
+- El release 325 es la 1.4.5.7 en el `versions.json` de TEdit y en el formato, y la pantalla lo mostraba como número pelado. Ahora dice 1.4.5.7.
+- Un `Uint8Array` recortado leía los enteros corridos: la vista ya arranca en `byteOffset` y se lo sumaba otra vez. En un recorte corto, `DataView` tiraba. Ahora el entero sale del mismo lugar que el byte.
+
+PR: https://github.com/Elluis1/savedeco/pull/13
+
+Próximos pasos: los mismos de la entrada de abajo.
+
 ## 2026-12-10 — Savedeco
 
 Escribí el lector de Terraria. Cookie Clicker y Kittens Game ya estaban. El formato de Terraria estaba documentado y el lector no: faltaba el camino de bytes.

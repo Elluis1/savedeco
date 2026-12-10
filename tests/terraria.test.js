@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cifrarPersonaje, escribirMundo, escribirPersonaje } from './armar-terraria.js';
+import { Cursor } from '../js/lectores/terraria/cursor.js';
 import { planArchivo, decodificarBinario } from '../js/lectores/terraria/index.js';
 import { leerPersonaje } from '../js/lectores/terraria/personaje.js';
 import { armarArchivo } from '../js/nucleo/exportar.js';
@@ -197,6 +198,23 @@ test('un mundo 315 trae manifest y el 329 trae NoSpiders', async () => {
   assert.equal(v329.datos.semillas.noSpiders, true);
   assert.match(v329.version, /1\.4\.6/);
   assert.ok(v329.advertencias.some((aviso) => aviso.includes('318')));
+
+  const v325 = await mundoDe({ release: 325, manifest: 'medio' });
+  assert.equal(v325.ok, true, v325.error || v325.advertencias.join(' | '));
+  assert.equal(v325.datos.cabeceraOk, true, v325.advertencias.join(' | '));
+  assert.match(v325.version, /1\.4\.5\.7/);
+  assert.equal(v325.datos.semillas.noSpiders, undefined);
+  assert.ok(v325.advertencias.some((aviso) => aviso.includes('318')));
+});
+
+test('un subarray lee el entero en el mismo lugar que el byte', () => {
+  const buf = new Uint8Array(16);
+  new DataView(buf.buffer).setInt32(8, 16909060, true);
+  buf[12] = 0x41;
+  const c = new Cursor(buf.subarray(8, 13));
+  assert.equal(c.i32(), 16909060);
+  assert.equal(c.u8(), 0x41);
+  assert.equal(c.corte, null);
 });
 
 test('xindong se lee como mundo y un 1.2 no se abre', async () => {

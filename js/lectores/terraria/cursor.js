@@ -71,7 +71,9 @@ export class Cursor {
       this.fallar('cortado');
       return n === 8 ? 0n : 0;
     }
-    const valor = fn(this.vista, this.bytes.byteOffset + this.i);
+    // La vista ya arranca en byteOffset. Sumarlo otra vez corre el entero
+    // cuando el buffer es un subarray.
+    const valor = fn(this.vista, this.i);
     this.i += n;
     return valor;
   }
