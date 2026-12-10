@@ -2,6 +2,24 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-10 — Savedeco
+
+Escribí el lector de Terraria. Cookie Clicker y Kittens Game ya estaban. El formato de Terraria estaba documentado y el lector no: faltaba el camino de bytes.
+
+Qué quedó:
+
+- `js/lectores/terraria/`. El `.plr` se descifra con Web Crypto (AES-CBC, la clave de siempre) y se lee desde el release 225. El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, y como mucho 4 KB del pie. Un mundo grande no entra por `readAsText` ni se carga entero.
+- Paneles del personaje (resumen, equipo, mochila, baúles, spawns, hitos, buffs, viaje y loadouts) y del mundo (resumen, jefes, pueblo, semillas y el tamaño de cada sección). Los ítems van como número. Los bloques no se parsean.
+- Un 1.2 y lo anterior a la 1.4 se reconocen y no se abren. Un release mayor que 318 se lee con las reglas conocidas y se avisa. Si la cabecera no cae en el puntero de los bloques, no se muestran jefes. `.tplr`, `.twld` y `.map` se rechazan con un mensaje. El `.bak` se lee como copia anterior.
+- En el formato quedó el bool `NoSpiders` del release 328 y el 329 (1.4.6.0 a 1.4.6.2) del `versions.json` de TEdit, mirado el 2026-12-10. No hay un save real en el repo: los tests arman el binario en memoria.
+- Casos hostiles en `tests/terraria-romper.test.js`: vacío, truncado, corrupto, de otro juego, HTML en el nombre, una investigación desmedida, un string que pide cientos de miles de bytes, una cabecera que se pasa del puntero, 30 000 secciones y un personaje de más de 2 MB.
+
+`node --test` sigue en verde (111). La página pasó de 292 KB a 369 KB (107 KB gzip). El fixture de Elluis se decodifica en 0,64 ms. Un `.plr` sintético, en 0,21 ms. La cabecera de un `.wld` sintético, en 0,05 ms. Lo comprobé en el navegador: la página lista Terraria y, subiendo un `.wld` y un `.plr` armados en memoria, muestra el mundo y el personaje.
+
+PR: pendiente
+
+Próximos pasos: un `.plr` y un `.wld` reales, si aparece uno con licencia. Los nombres de ítems. El contenido de cofres y del bestiario. Un 1.3 puede esperar. La próxima investigación de formato sigue siendo Trimps.
+
 ## 2026-12-03 — Revisión del PR 12
 
 Revisión independiente del lector de Kittens Game. `node --test` sigue en verde (97) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se migra ni se reescribe la partida. `telemetry.guid` no entra a los paneles ni a la descarga. El mensaje del día, los nombres y el rótulo de la cola salen escapados.

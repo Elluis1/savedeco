@@ -1,6 +1,6 @@
 # Roadmap
 
-Savedeco arranca con Cookie Clicker porque el export está documentado y el fuente es público. Kittens Game ya tiene lector. Terraria tiene el formato investigado y el lector todavía no. Estos son los candidatos, y lo que todavía falta.
+Savedeco arranca con Cookie Clicker porque el export está documentado y el fuente es público. Kittens Game y Terraria ya tienen lector. Estos son los candidatos, y lo que todavía falta.
 
 ## Exportar la partida
 
@@ -8,11 +8,11 @@ Ya está en el núcleo, no es un pendiente por juego. Después de leer se bajan 
 
 ## Próximos juegos
 
-En todos los casos el lector es solo lectura, igual que ahora: abrir el archivo en el navegador y mostrar paneles. Kittens Game ya está. Terraria, Trimps y Antimatter Dimensions no.
+En todos los casos el lector es solo lectura, igual que ahora: abrir el archivo en el navegador y mostrar paneles. Kittens Game y Terraria ya están. Trimps y Antimatter Dimensions no.
 
 ### Terraria
 
-Viable para el personaje y para la cabecera del mundo. El lector no está escrito. El detalle, con las fuentes, está en [el formato](FORMATOS/terraria.md).
+El lector está en `js/lectores/terraria/`. Entra por bytes: el `.plr` se descifra con Web Crypto y el `.wld` se pide por rangos, sin leer los bloques. Los ítems van como número. Un release anterior a la 1.4 se reconoce y no se abre. El detalle, con las fuentes, está en [el formato](FORMATOS/terraria.md).
 
 Qué se puede leer:
 
@@ -28,7 +28,7 @@ Riesgos:
 - Los nombres de ítems, buffs y prefijos son ids. No hay un catálogo con licencia compatible. La primera versión los muestra como número.
 - Un `.plr` de tModLoader se abre como vanilla y los ítems de mods quedan vacíos. El `.tplr` y el `.twld` son otro formato: se reconocen y se rechazan con un mensaje.
 
-Qué falta para el lector: el camino de bytes en la página, y un `.plr` y un `.wld` reales para probar (esta corrida no consiguió saves con licencia libre). El orden de secciones de la 1.4.5.8 ya está en el formato: 11 punteros, tiles en el índice 1. Los tiles no se parsean.
+Qué falta: un `.plr` y un `.wld` reales (esta corrida sigue sin un save con licencia libre; los tests son sintéticos). Los nombres de ítems. Leer un 1.3 con las mismas compuertas. El contenido de cofres y del bestiario. Los tiles no se parsean.
 
 ### Kittens Game
 
@@ -78,6 +78,6 @@ Universal Paperclips y A Dark Room guardan en `localStorage` y no tienen un cód
 
 ## Próxima investigación de formato
 
-Cookie Clicker y Kittens Game ya tienen lector. Terraria tiene el formato documentado y el lector no: le falta el camino de bytes. La próxima investigación de un juego nuevo sigue siendo la de abajo.
+Cookie Clicker, Kittens Game y Terraria ya tienen lector. La próxima investigación de un juego nuevo sigue siendo la de abajo.
 
 El que sigue es **Trimps**. El fuente está publicado, el export también es `LZString.compressToBase64` de un JSON, y después de abrirlo se distingue de Kittens por el objeto `global`. Antimatter Dimensions queda como alternativa si Trimps ya estuviera escrito: el sobre cambia según la plataforma, y hay que leer la función de export antes de prometer un prefijo.

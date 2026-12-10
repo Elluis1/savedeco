@@ -146,3 +146,28 @@ El peso sí cambió. La decodificación de Cookie Clicker no: un export con `!EN
 El primer pintado dio 36 ms de mediana (88, 36, 36, 36 y 32). Con el CPU a 4×, el frame de Elluis quedó en 144 ms y 2 137 nodos. Importar los lectores en un proceso nuevo tarda unos 8 ms (antes, unos 5). El fixture sigue en 10 paneles y 76 KB de HTML.
 
 Un JSON mínimo de Kittens, por el botón, sale en 0,11 ms. Uno con 2 000 gatitos (129 012 caracteres de JSON) sale en 1,4 ms. El Base64 de ese mismo objeto pesa 11 840 caracteres y sale en 2,9 ms: el costo es parsear el JSON, no la cadena pegada. Una tira de 2 MB que no cierra como Cookie Clicker ni arranca con `{` no se descomprime.
+
+## 2026-12-10 — lector de Terraria
+
+Misma clase de máquina (Linux 6.18.67+, Node v22.23.5, Chrome headless, 4 núcleos, 16 GB). No toqué el reuso del base64 de Cookie Clicker. Se sumó el lector de Terraria, que la página carga junto con los otros.
+
+El peso sí cambió. La decodificación de un export de texto no: no entra al AES ni pide rangos de un mundo.
+
+| | 3 dic | 10 dic |
+| --- | ---: | ---: |
+| Total | 291 899 B | 369 443 B |
+| Gzip | 83 757 B | 106 618 B |
+| JS | 280 649 B | 358 097 B |
+| HTML | 2 429 B | 2 525 B |
+
+Los módulos de `js/lectores/terraria/` más `js/nucleo/binario.js` suman unos 65 KB (21 KB gzip). El catálogo de Cookie Clicker no se movió.
+
+| Caso de Cookie Clicker | 3 dic | 10 dic |
+| --- | ---: | ---: |
+| Fixture de Elluis | 0,78 ms | 0,64 ms |
+| Sintético, 400 KB de plano, escapado | 7,0 ms | 6,2 ms |
+| Basura de 2 MB, rechazada | 23,4 ms | 21,0 ms |
+
+El primer pintado dio 36 ms de mediana (56, 36, 32, 32 y 36). Con el CPU a 4×, el frame de Elluis quedó en 111 ms y 2 137 nodos. Importar los lectores en un proceso nuevo tarda unos 10 ms (antes, unos 8).
+
+Un `.plr` sintético de 3,7 KB, ya cifrado, se abre en 0,21 ms. La cabecera de un `.wld` sintético (494 B, sin bloques) sale en 0,05 ms. Un mundo de 80 MB no se pide entero: el plan lee la cabecera y, como mucho, 4 KB del pie.

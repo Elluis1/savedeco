@@ -53,7 +53,9 @@ Un número que no entra en un entero seguro se escribe en notación científica 
 1. Creá `js/lectores/<juego>/` con un `index.js` que exporte `lector`.
 2. En `js/lectores/indice.js` agregá el import y un `registrar(lector)`.
 
-Esa línea del índice es el único contacto con el resto. El núcleo no se toca.
+Esa línea del índice es el único contacto con el resto. El núcleo no importa ningún juego.
+
+Si el save es binario, el lector puede sumar `detectarBinario`, `decodificarBinario` y `planArchivo`. La página les pregunta a los lectores anotados cuántos bytes pedir y no lee un mundo entero como texto. El camino del export pegado no cambia.
 
 El lector tiene esta forma:
 

@@ -1,0 +1,134 @@
+// Qué bytes hay que pedir. Un .wld se lee por rangos: la cabecera y, si entra,
+// un pedazo del pie. Los bloques no se piden.
+
+import { Cursor } from './cursor.js';
+import {
+  MENSAJE_CABECERA_GRANDE,
+  MENSAJE_CORTO,
+  MENSAJE_MAPA,
+  MENSAJE_MOD,
+  MENSAJE_NO_MUNDO,
+  MENSAJE_NO_PERSONAJE,
+  MENSAJE_PLR_GRANDE,
+  MENSAJE_PUNTEROS,
+  MENSAJE_SECCIONES,
+  MENSAJE_VACIO,
+  mensajeViejo,
+} from './mensajes.js';
+import { TOPE_PLR } from './cifrado.js';
+import { RELEASE_MAX, RELEASE_MINIMO, esReleasePlausible } from './versiones.js';
+
+export const MUESTRA = 4096;
+export const TOPE_CABECERA = 1024 * 1024;
+export const TOPE_PIE = 4096;
+export const TOPE_SECCIONES = 64;
+
+export function clasificar(nombre) {
+  const base = String(nombre || '').split(/[/\\]/).pop() || '';
+  const lower = base.toLowerCase();
+  const bak = lower.endsWith('.bak');
+  const sin = bak ? lower.slice(0, -4) : lower;
+  const punto = sin.lastIndexOf('.');
+  const ext = punto >= 0 ? sin.slice(punto + 1) : '';
+  return { ext, bak, base };
+}
+
+export function pareceMundo(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 12) return false;
+  const release = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(0, true);
+  if (release < 140 || release > RELEASE_MAX) return false;
+  let magic = '';
+  for (let i = 4; i < 11; i += 1) magic += String.fromCharCode(bytes[i]);
+  return (magic === 'relogic' || magic === 'xindong') && bytes[11] === 2;
+}
+
+export function planPorNombre(nombre, tamano) {
+  const clase = clasificar(nombre);
+  const peso = Number(tamano) || 0;
+  if (clase.ext === 'tplr' || clase.ext === 'twld') return { modo: 'error', error: MENSAJE_MOD };
+  if (clase.ext === 'map') return { modo: 'error', error: MENSAJE_MAPA };
+  if (clase.ext === 'plr') {
+    if (peso <= 0) return { modo: 'error', error: MENSAJE_VACIO };
+    if (peso > TOPE_PLR) return { modo: 'error', error: MENSAJE_PLR_GRANDE };
+    if (peso % 16 !== 0) return { modo: 'error', error: MENSAJE_NO_PERSONAJE };
+    return { modo: 'personaje', hasta: peso };
+  }
+  if (clase.ext === 'wld') {
+    if (peso <= 0) return { modo: 'error', error: MENSAJE_VACIO };
+    return { modo: 'mundo', muestra: Math.min(peso, MUESTRA) };
+  }
+  if (clase.bak && clase.ext === '') {
+    if (peso <= 0) return { modo: 'error', error: MENSAJE_VACIO };
+    return { modo: 'olfatear', muestra: Math.min(peso, MUESTRA) };
+  }
+  return { modo: 'texto' };
+}
+
+function releaseDe(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 4) return null;
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt32(0, true);
+}
+
+// Cabecera de archivo del .wld, hasta los punteros. No lee los bloques.
+export function leerPrologoMundo(bytes, tamano) {
+  const peso = Number.isFinite(tamano) ? tamano : bytes.length;
+  const release = releaseDe(bytes);
+  if (!esReleasePlausible(release)) return { error: MENSAJE_NO_MUNDO };
+  const c = new Cursor(bytes);
+  c.i32();
+  let magic = '';
+  let tipo = 0;
+  let revision = 0;
+  let favorito = 0n;
+  if (release >= 140) {
+    magic = c.ascii(7);
+    tipo = c.u8();
+    revision = c.u32();
+    favorito = c.u64();
+    if (c.corte) return { error: MENSAJE_CORTO };
+    if (magic !== 'relogic' && magic !== 'xindong') return { error: MENSAJE_NO_MUNDO };
+    if (tipo !== 2) return { error: MENSAJE_NO_MUNDO };
+  }
+  if (release < RELEASE_MINIMO) {
+    return { release, viejo: true, error: mensajeViejo(release), magic, tipo };
+  }
+  const secciones = c.i16();
+  if (c.corte) return { error: MENSAJE_CORTO };
+  if (secciones < 2 || secciones > TOPE_SECCIONES) return { error: MENSAJE_SECCIONES };
+  const punteros = [];
+  for (let i = 0; i < secciones; i += 1) punteros.push(c.i32());
+  if (c.corte) return { error: MENSAJE_CORTO };
+  const finPunteros = c.i;
+  for (let i = 0; i < punteros.length; i += 1) {
+    if (punteros[i] < 0 || punteros[i] > peso) return { error: MENSAJE_PUNTEROS };
+    if (i > 0 && punteros[i] < punteros[i - 1]) return { error: MENSAJE_PUNTEROS };
+  }
+  if (punteros[0] < finPunteros) return { error: MENSAJE_PUNTEROS };
+  return {
+    release,
+    magic,
+    tipo,
+    revision,
+    favorito,
+    punteros,
+    finPunteros,
+    chino: magic === 'xindong',
+  };
+}
+
+export function planDesdeMuestra(nombre, tamano, muestra) {
+  const peso = Number(tamano) || 0;
+  const prologo = leerPrologoMundo(muestra, peso);
+  if (prologo.viejo) {
+    return { modo: 'mundo', hasta: Math.min(peso, Math.max(muestra?.length || 0, 32)), pie: null };
+  }
+  if (prologo.error) return { modo: 'error', error: prologo.error };
+  const tiles = prologo.punteros[1];
+  if (tiles > TOPE_CABECERA) return { modo: 'error', error: MENSAJE_CABECERA_GRANDE };
+  let pie = null;
+  if (prologo.punteros.length >= 11) {
+    const desde = prologo.punteros[10];
+    if (desde < peso) pie = { desde, hasta: Math.min(peso, desde + TOPE_PIE) };
+  }
+  return { modo: 'mundo', hasta: tiles, pie, secciones: prologo.punteros.length };
+}

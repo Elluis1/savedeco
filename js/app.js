@@ -1,3 +1,4 @@
+import { decodificarBinario } from './nucleo/binario.js';
 import { LIMITE_CODIGO, decodificarAutomatico, presentar } from './nucleo/decodificar.js';
 import { armarArchivo } from './nucleo/exportar.js';
 import { engancharFiltros, escaparHtml, renderizarAdvertencias, renderizarAlerta, renderizarPaneles } from './nucleo/paneles.js';
@@ -114,17 +115,88 @@ function decodificarTexto(texto) {
   }
 }
 
-formulario.addEventListener('submit', (evento) => {
-  evento.preventDefault();
-  decodificarTexto(entrada.value);
-});
+async function leerRango(file, desde, hasta) {
+  const buffer = await file.slice(desde, hasta).arrayBuffer();
+  return new Uint8Array(buffer);
+}
 
-archivo.addEventListener('change', () => {
-  const file = archivo.files?.[0];
-  if (!file) return;
+async function mostrarBinario(entrada) {
+  try {
+    mostrar(await decodificarBinario(entrada));
+  } catch {
+    mostrarError('Pasó algo inesperado al leer el archivo. La página sigue en pie: probá de nuevo.');
+  }
+}
+
+function planDeArchivo(nombre, tamano, muestra) {
+  for (const lector of listarLectores()) {
+    if (typeof lector.planArchivo !== 'function') continue;
+    const plan = lector.planArchivo(nombre, tamano, muestra);
+    if (plan && plan.modo && plan.modo !== 'texto') return plan;
+  }
+  return { modo: 'texto' };
+}
+
+async function leerMundo(file, muestra) {
+  const plan = planDeArchivo(file.name, file.size, muestra);
+  if (plan.modo === 'error') {
+    mostrarError(plan.error);
+    return;
+  }
+  if (plan.modo === 'personaje') {
+    await mostrarBinario({
+      nombre: file.name,
+      bytes: await leerRango(file, 0, plan.hasta),
+      tamano: file.size,
+    });
+    return;
+  }
+  let bytes = muestra;
+  if (plan.hasta > muestra.length) bytes = await leerRango(file, 0, plan.hasta);
+  else if (plan.hasta < muestra.length) bytes = muestra.subarray(0, plan.hasta);
+  let pie = null;
+  if (plan.pie && plan.pie.hasta > plan.pie.desde) {
+    if (plan.pie.desde >= 0 && plan.pie.desde < bytes.length && plan.pie.hasta <= bytes.length) {
+      pie = bytes.subarray(plan.pie.desde, plan.pie.hasta);
+    } else {
+      pie = await leerRango(file, plan.pie.desde, plan.pie.hasta);
+    }
+  }
+  await mostrarBinario({
+    nombre: file.name,
+    bytes,
+    tamano: file.size,
+    pie,
+  });
+}
+
+async function leerArchivo(file) {
+  const plan = planDeArchivo(file.name, file.size);
+  if (plan.modo === 'error') {
+    mostrarError(plan.error);
+    return;
+  }
+  if (plan.modo === 'personaje') {
+    await mostrarBinario({
+      nombre: file.name,
+      bytes: await leerRango(file, 0, plan.hasta),
+      tamano: file.size,
+    });
+    return;
+  }
+  if (plan.modo === 'mundo' || plan.modo === 'olfatear') {
+    const muestra = await leerRango(file, 0, plan.muestra);
+    await leerMundo(file, muestra);
+    return;
+  }
   if (file.size > LIMITE_CODIGO) {
+    const muestra = await leerRango(file, 0, Math.min(file.size, 4096));
+    const grande = planDeArchivo(file.name, file.size, muestra);
+    if (grande.modo === 'mundo') {
+      await leerMundo(file, muestra);
+      return;
+    }
     mostrarError('Ese archivo es demasiado grande para leerlo en el navegador. Un export pesa unos pocos kilobytes.');
-    archivo.value = '';
     return;
   }
   const lector = new FileReader();
@@ -136,6 +208,20 @@ archivo.addEventListener('change', () => {
     mostrarError('No pude leer ese archivo. Probá de nuevo o pegá el código a mano.');
   });
   lector.readAsText(file);
+}
+
+formulario.addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  decodificarTexto(entrada.value);
+});
+
+archivo.addEventListener('change', () => {
+  const file = archivo.files?.[0];
+  if (!file) return;
+  archivo.value = '';
+  leerArchivo(file).catch(() => {
+    mostrarError('No pude leer ese archivo. Probá de nuevo o pegá el código a mano.');
+  });
 });
 
 notacion.addEventListener('change', () => {

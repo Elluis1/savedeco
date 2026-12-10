@@ -2,7 +2,7 @@
 
 Terraria guarda al personaje en un `.plr` y al mundo en un `.wld`. Los dos son binarios little-endian. El personaje va cifrado. El mundo va en claro.
 
-Esta nota no implementa el lector. Describe lo que se pudo confirmar para leer en el navegador, solo lectura. Donde las fuentes no llegan, el campo queda como desconocido.
+El lector está en `js/lectores/terraria/`. Esta nota describe lo que se pudo confirmar para leer en el navegador, solo lectura. Donde las fuentes no llegan, el campo queda como desconocido. El lector abre desde el release 225 (1.4.0.1). Uno anterior se reconoce y no se parsea.
 
 Fuentes usadas el 2026-10-20:
 
@@ -75,9 +75,11 @@ TEdit publica el mapa. A partir de 1.2 el número sube con el juego. En 1.0 y 1.
 | 1.4.5.0, 1.4.5.1 y 1.4.5.2 | 315 |
 | 1.4.5.5 | 318 |
 | 1.4.5.6 | 319 |
+| 1.4.5.7 | 325 |
 | 1.4.5.8 | 326 |
+| 1.4.6.0, 1.4.6.1 y 1.4.6.2 | 329 |
 
-La tabla completa, con cada hotfix, está en el `versions.json` de TEdit. La wiki, al 2026-10-20, llega a 1.4.5.8 (23 de agosto de 2026). terra-plr 0.3.0 lee hasta el 318. Del 319 al 326 no hay un lector de personaje publicado en las fuentes de esta nota: si aparecen campos nuevos, son desconocidos.
+La tabla completa, con cada hotfix, está en el `versions.json` de TEdit. La wiki, al 2026-10-20, llega a 1.4.5.8 (23 de agosto de 2026). El 325 y el 329 salen del `versions.json` mirado el 2026-12-10. terra-plr 0.3.0 lee hasta el 318. Del 319 en adelante no hay un lector de personaje publicado en las fuentes de esta nota: si aparecen campos nuevos en el medio, son desconocidos. El mundo se sigue leyendo con las compuertas de TEdit, y un release mayor que 318 se avisa.
 
 Entre 279 (1.4.4.9) y 315 (1.4.5.0) TEdit no asigna un juego público. terra-plr igual tiene compuertas en 280, 281, 282, 283, 300 y 310. Un archivo 1.4.4.9 no las cruza. Uno 1.4.5.0 sí, si esas compuertas son ciertas. No abrimos un `.plr` real de 1.4.5 para comprobarlo.
 
@@ -361,6 +363,7 @@ Para un 1.2 o más nuevo, TEdit lee sin volver a preguntar la versión: luna, á
 | Semilla de equipos | 297 | Un bool, y siempre después un byte de cantidad y por cada spawn dos Int16 (x, y). La cantidad no depende del bool. |
 | Mazmorras dobles | 304 | Bool. |
 | Más rayos, sin rayos | 323 | Dos bools. 323 es 1.4.5, después del 318. |
+| NoSpiders | 328 | Un bool. TEdit (`LoadHeaderFlags`, mirado el 2026-12-10) lo lee después de los dos de rayos y antes del entero tirado y del manifest. El `versions.json` de ese día no le asigna un juego suelto: el 326 es la 1.4.5.8 y el 329 es la 1.4.6. |
 | Entero tirado | 299 a 312 | Un UInt32 que TEdit descarta. En el 313 ya no está. |
 | Manifest | 299 | String, al final de la cabecera. |
 
@@ -467,10 +470,14 @@ Los ids numéricos no traen el texto. De dónde sacarlo:
 
 Pendiente: un catálogo chico, escrito a mano, de los ids que más se ven (minerales, armas de progresión, buffs de poción), o mostrar el número y listo. Los nombres en español salen de la localización del juego, que también es de Re-Logic. Mismo pendiente.
 
-## Qué falta antes de escribir el lector
+## Qué lee el lector, y qué queda
 
-- Aceptar `ArrayBuffer` en la página. Hoy el archivo entra por `readAsText` y hay un tope de 4 millones de caracteres pensado para un export de texto.
-- Probar el parseo contra un `.plr` y un `.wld` reales de 1.4.4.9 y de 1.4.5, que esta corrida no pudo guardar en el repo. El orden de secciones de la 1.4.5.8, en el TEdit de hoy, sigue siendo el de 11 punteros con los tiles en el índice 1.
-- Decidir si un 1.3 se lee con las mismas compuertas o se rechaza con el mensaje amable. El formato da para leerlo. Es más código.
-- Dejar los tiles sin parsear. Mostrar el tamaño.
-- No prometar nombres de ítems en la primera versión.
+El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, y como mucho 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems van como número.
+
+Queda afuera, a propósito:
+
+- Un `.plr` o un `.wld` real de 1.4.4.9 y de 1.4.5. Los tests son sintéticos. El orden de secciones de la 1.4.5.8, en el TEdit de hoy, sigue siendo el de 11 punteros con los tiles en el índice 1.
+- Un 1.3, y todo lo anterior al release 225. Se reconoce y no se abre.
+- El contenido de cofres, carteles y bestiario. Se muestra el tamaño de la sección.
+- Los nombres de ítems, prefijos y buffs.
+- Los toggles del constructor, en un panel. Se saltean al leer para no desfasar lo que sigue, y no se muestran: el orden no está contrastado con un save.
