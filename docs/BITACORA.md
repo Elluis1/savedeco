@@ -16,7 +16,7 @@ Qué quedó:
 
 `node --test` sigue en verde (111). La página pasó de 292 KB a 369 KB (107 KB gzip). El fixture de Elluis se decodifica en 0,64 ms. Un `.plr` sintético, en 0,21 ms. La cabecera de un `.wld` sintético, en 0,05 ms. Lo comprobé en el navegador: la página lista Terraria y, subiendo un `.wld` y un `.plr` armados en memoria, muestra el mundo y el personaje.
 
-PR: pendiente
+PR: https://github.com/Elluis1/savedeco/pull/13
 
 Próximos pasos: un `.plr` y un `.wld` reales, si aparece uno con licencia. Los nombres de ítems. El contenido de cofres y del bestiario. Un 1.3 puede esperar. La próxima investigación de formato sigue siendo Trimps.
 
