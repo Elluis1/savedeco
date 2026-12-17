@@ -12,6 +12,7 @@ export const lector = {
     { id: 'progreso', titulo: 'Logros y mejoras', tipo: 'progreso' },
     { id: 'prestigio', titulo: 'Prestigio y ascensión', tipo: 'tarjetas' },
     { id: 'promesa', titulo: 'Promesa, Papá Noel y devoradores', tipo: 'tarjetas' },
+    { id: 'extras', titulo: 'Investigación, sonido y regalos', tipo: 'tarjetas' },
     { id: 'boveda', titulo: 'Bóveda', tipo: 'lista' },
     { id: 'mods', titulo: 'Mods detectados', tipo: 'lista' },
   ],

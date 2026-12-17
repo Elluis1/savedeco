@@ -70,7 +70,7 @@ Universal Paperclips y A Dark Room guardan en `localStorage` y no tienen un cód
 
 - Los minijuegos (jardín, bolsa, panteón, grimorio) ya se leen, con el formato del fuente. El jardín se muestra como parcela de 6 por 6.
 - La promesa a las ancianas, los devoradores, Papá Noel, los renos, la bóveda y los dos volúmenes ya se leen. La leche, las auras y la etapa del dragón tienen el nombre de la loc. El fondo sigue como id.
-- Sigue sin extraerse lo que el formato nombra y esta pasada no tocó: la investigación, el sonido de la galleta dorada, las fechas del terrón, las fortunas y las galletas regaladas.
+- La investigación, el sonido de la galleta dorada, el arranque del terrón, la espera para rellenarlo, las fortunas y las galletas regaladas ya se leen. La espera del terrón son fotogramas, no la fecha que nombra el rótulo viejo de `WriteSave`.
 - La apariencia de Tú son siete índices de genes. No tenemos el nombre visual de cada opción.
 - Hay un test sintético del bitfield empaquetado (versión 2.000) y de la lista con huecos (1.030). Sigue faltando un fixture real de una partida vieja.
 - Una notación en escala larga (billón = 10^12) para quien lea los nombres en español de toda la vida. Hoy la corta sigue al juego a propósito.
