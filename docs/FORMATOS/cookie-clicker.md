@@ -96,8 +96,8 @@ El orden es el de `WriteSave`, que coincide con la tabla de la wiki. Los número
 | 41 | galletas en los brillantes | `SaveWrinklers().amountShinies` |
 | 42 | `Game.lumps` | Terrones en el banco. `-1` si todavía no se desbloquean |
 | 43 | `Game.lumpsTotal` | Terrones cosechados |
-| 44 | `Game.lumpT` | Cuándo empezó a formarse el terrón actual, en ms |
-| 45 | `Game.lumpRefill` | Última vez que un terrón rellenó un minijuego, en ms |
+| 44 | `Game.lumpT` | Cuándo empezó a formarse el terrón actual, en ms. Si el campo viene vacío, al cargar el juego pone `Date.now()`. Un `0` guardado se queda |
+| 45 | `Game.lumpRefill` | Fotogramas que faltan para poder gastar otro terrón en un minijuego. No es una fecha. Ver abajo |
 | 46 | `Game.lumpCurrentType` | Ver tipos más abajo |
 | 47 | `Game.vault` | Ids de mejoras en la bóveda, separados por coma. `WriteSave` hace `Game.vault.join(',')`. El nombre sale del catálogo de mejoras. Las 876, si estuvieran todas, arman unos 3.400 caracteres. |
 | 48 | `Game.heralds` | Heraldos al momento de guardar. Al cargar, el juego pone los de ahora |
@@ -110,7 +110,7 @@ El orden es el de `WriteSave`, que coincide con la tabla de la wiki. Los número
 
 Lo que venga después del 54, en una versión más nueva, queda como desconocido y se avisa. El número que muestra la descarga es el índice del campo, aunque haya huecos vacíos en el medio.
 
-Los paneles muestran panadería, fechas, galletas (banco, ascensión y total), clics, hechas a mano, doradas, temporada, leche, terrones, edificios, los minijuegos, logros, mejoras, prestigio, pepitas, ascensiones, modo, la etapa del dragón y las dos auras, heraldos, la promesa, Papá Noel, los renos, los devoradores, los dos volúmenes, la bóveda, el efecto activo y los mods. La descarga agrega, con el mismo número del save, las doradas perdidas, el fondo, la ira de las ancianas, las galletas celestiales y el pico de g/s. Siguen sin extraerse la investigación (12 y 13), el sonido de la galleta dorada (38), las dos fechas del terrón (44 y 45), las fortunas (49 y 50) y las galletas regaladas y recibidas (53 y 54).
+Los paneles muestran panadería, fechas, galletas (banco, ascensión y total), clics, hechas a mano, doradas, temporada, leche, terrones, edificios, los minijuegos, logros, mejoras, prestigio, pepitas, ascensiones, modo, la etapa del dragón y las dos auras, heraldos, la promesa, Papá Noel, los renos, los devoradores, los dos volúmenes, la bóveda, la investigación, el sonido de la galleta dorada, el arranque del terrón, la espera para rellenarlo, las dos fortunas, las galletas regaladas y recibidas, el efecto activo y los mods. La descarga agrega, con el mismo número del save, las doradas perdidas, el fondo, la ira de las ancianas, las galletas celestiales y el pico de g/s.
 
 La promesa, Papá Noel, los renos, los devoradores y la etapa del dragón se ponen en cero en `Game.Reset`. `Game.Reincarnate` llama a `Reset`. `Game.Ascend` solo abre la pantalla de prestigio y no los toca. La leche y la bóveda no: solo el `hard` de `Reset` las reinicia. Los volúmenes no los toca ni ese hard.
 
@@ -162,6 +162,22 @@ En una versión anterior a la 2.0041, si el índice guardado es la penúltima et
 El volumen y el de la música son el `value` de un `<input type="range" min="0" max="100">`. `LoadSave` hace `spl[39] ? parseInt(spl[39]) : 75` y lo mismo con 50 para la música. El string `"0"` es truthy, así que un cero guardado se queda. Solo el campo vacío cae en el defecto. Un número fuera de 0 a 100 se muestra y se avisa. El de la música solo arma el deslizador si existe `App` (la versión de escritorio). El campo igual está en el `WriteSave` de la web. `Game.Reset` no los reinicia, ni en hard.
 
 La bóveda parte por coma. Un id numérico de hasta 6 dígitos se nombra con el catálogo de mejoras. Otro texto no se muestra. Más de 2.000 entradas, o un campo de más de 40.000 caracteres, no se despliega.
+
+## Investigación, sonido, terrón, fortunas y regalos
+
+Revisado el 2026-12-17 en el `main.js` del espejo [ozh/cookieclicker](https://github.com/ozh/cookieclicker) (`VERSION` 2.058) y en `loc/ES.js` de orteil.dashnet.org, bajada el mismo día. `Game.Reset(hard)` es el que los toca. `Reincarnate` llama a `Reset` sin `hard`.
+
+La investigación es `Game.nextResearch` (campo 12) y `Game.researchT` (campo 13). El id es el de una mejora: `SetResearch` hace `Game.nextResearch = Game.Upgrades[what].id`. El 0 no es la mejora 0. El lazo de lógica solo cierra la investigación con `if (Game.researchT == 0 && Game.nextResearch)`, así que el 0 es «ninguna». El nombre sale del mismo catálogo que el resto de las mejoras. Un id fuera de esa lista se muestra como desconocido y se avisa: no lo pasamos a 0. `researchT` son fotogramas a 30 por segundo. Al terminar, el juego pone `researchT` en `-1` y `nextResearch` en 0. Ese `-1` no es una duración. Otro negativo se muestra y se avisa. `Game.baseResearchTime` es `fps * 60 * 30` (30 minutos) cuando arranca el Bingo/Centro de investigación; Memoria persistente y Ultraciencia lo acortan al empezar, y eso no viaja en el campo. Los dos vuelven a 0 en cada `Reset`, también sin hard.
+
+El sonido es `Game.chimeType` (campo 38), el índice de `choicesFunction` de la mejora «Golden cookie sound selector». Son cinco, y `loc()` les pone el nombre: Sin sonido, Campanilla, Fortuna, Platillo, Chirrido. El 0 es una opción de verdad. Un id fuera de 0 a 4 se muestra como desconocido y se avisa. Solo el hard de `Reset` lo pasa a 0, junto con la leche y el fondo.
+
+`Game.lumpT` (campo 44) es `Date.now()` de cuando el terrón actual empezó a formarse. `LoadSave` hace `spl[44] ? parseInt(spl[44]) : Date.now()`. El string `"0"` es truthy, así que un cero guardado se queda. Solo el campo vacío cae en la hora de cargar. Acá no inventamos esa hora: un vacío o un 0 se ven como fecha desconocida, y un número que no entra en el calendario se avisa. El hard reset pone `Date.now()`. Reencarnar no lo toca.
+
+`Game.lumpRefill` (campo 45) son fotogramas que faltan para poder gastar otro terrón en un minijuego. `doLumps` hace `if (Game.lumpRefill > 0) Game.lumpRefill--`. `canRefillLump` es `Game.lumpRefill <= 0`. `getLumpRefillMax` devuelve `Game.fps * 60 * 15` (15 minutos) y el código que lo trataba como `Date.now()` está comentado. El rótulo de depuración de `WriteSave` sigue diciendo «time when last refilled a minigame with a sugar lump»: es el texto viejo, no la unidad de ahora. Un 0 se muestra como «se puede rellenar». En una versión anterior a la 2.022, `LoadSave` tira lo guardado y pone `Game.fps * 60` (60 segundos, 1.800 fotogramas). Hacemos lo mismo y lo avisamos. El hard reset lo pone en 0. Reencarnar no.
+
+Las fortunas son `Game.fortuneGC` (campo 49) y `Game.fortuneCPS` (campo 50). El cartel las ofrece si el valor es falsy (`if (!Game.fortuneGC)`). Al clickear, el juego pone 1. El de la galleta dorada muestra `loc("Today is your lucky day!")`, en la loc «¡Hoy es tu día de suerte!», y spawnea una dorada. El de g/s muestra `loc("Your lucky numbers are:")`, «Tus números de la suerte son:», y da una hora de g/s. El aviso dice «con un límite del doble de tu banca» y `Game.Earn` pone `Math.min(Game.cookiesPs * 60 * 60, Game.cookies)`: el tope del código es las galletas que ya tenés, no el doble. Acá 0 es No y 1 es Sí. Otro número se muestra tal cual y se avisa: no lo pasamos a sí. Las dos vuelven a 0 en cada `Reset`.
+
+`Game.cookiesSent` (campo 53) y `Game.cookiesReceived` (campo 54) son la suma de galletas, no la cantidad de envíos. Al regalar, el juego hace `Game.Spend(val)` y `Game.cookiesSent += val`, con `val` entre 1 y 1.000. Al canjear, `Game.cookiesReceived += out.cookies`. La pantalla los llama con `loc("Cookies gifted:")` y `loc("Cookies received:")`: «Galletas regaladas:» y «Galletas recibidas:». Solo el hard reset los pone en 0.
 
 ## Edificios (sección 5)
 

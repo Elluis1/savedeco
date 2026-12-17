@@ -2,6 +2,38 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-17 — Revisión del PR 14
+
+Revisión independiente de la investigación, el sonido y los regalos. `node --test` sigue en verde (113) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. Los campos 12, 13, 38, 44, 45, 49, 50, 53 y 54 están en `WriteSave` del `main.js` 2.058, y los cinco sonidos salen de `loc/ES.js`. El texto del save sale escapado.
+
+En la misma rama corregí tres cosas chicas que no coincidían con el fuente:
+
+- La fortuna de g/s. El aviso dice que el tope es el doble de la banca, y `Game.Earn` pone `Math.min(Game.cookiesPs * 60 * 60, Game.cookies)`. El panel y el formato ahora dicen las dos cosas.
+- El tiempo de investigación nombraba un «centro de bingo». En la loc el edificio es Bingo/Centro de investigación.
+- Un id de investigación, un sonido o una fortuna de más de 100 caracteres disparaba «Lo dejé en cero», y la pantalla los muestra como desconocidos. Esos índices salieron de la lista que de verdad se anula. Un id fuera del catálogo ya no dice que es del catálogo.
+
+PR: https://github.com/Elluis1/savedeco/pull/14
+
+Próximos pasos: los mismos de la entrada de abajo.
+
+## 2026-12-17 — Savedeco
+
+Mostré lo que el formato de Cookie Clicker ya nombraba y el lector no: la investigación, el sonido de la galleta dorada, el arranque del terrón, la espera para rellenarlo, las dos fortunas y las galletas regaladas y recibidas. Kittens y Terraria ya tenían lector.
+
+Qué quedó:
+
+- Un panel, «Investigación, sonido y regalos», y la misma sección en la descarga. El id 0 de la investigación es ninguna, no la primera mejora. El tiempo en `-1` es «ya terminó». El sonido usa los cinco nombres de la loc: Sin sonido, Campanilla, Fortuna, Platillo, Chirrido.
+- La espera del terrón son fotogramas, no la fecha del rótulo viejo de `WriteSave`. El código de ahora los descuenta de a uno y el tope es 15 minutos. En una partida anterior a la 2.022 el juego tira lo guardado y pone 60 segundos. Hacemos lo mismo y lo avisamos. Un 0 del arranque no se reemplaza por la hora de cargar.
+- Las fortunas son sí/no. Otro número se muestra tal cual. Las regaladas y las recibidas son la suma de los regalos. Solo el hard reset las pone en cero. La investigación y las fortunas vuelven a cero al reencarnar.
+- En la partida de Elluis no hay avisos nuevos: ninguna investigación, sin sonido, el terrón arrancó el 18 de octubre de 2026, ya se puede rellenar, las dos fortunas en sí y cero regalos. Lo comprobé en el navegador, subiendo el fixture, en escritorio y en un ancho de teléfono.
+- Casos hostiles en `tests/romper.test.js`: vacío, truncado, corrupto, de otro juego, HTML en el id, un tiempo que no es el `-1`, una fortuna que no es 0 ni 1, y un id de 70.000 unos que no se copia al panel.
+
+`node --test` sigue en verde (113). La página pasó de 369 KB a 381 KB (109 KB gzip). El fixture se decodifica en 0,83 ms. El panel nuevo son 2,6 KB y 0,06 ms.
+
+PR: https://github.com/Elluis1/savedeco/pull/14
+
+Próximos pasos: un `.plr` y un `.wld` reales, si aparece uno con licencia. Los nombres de ítems de Terraria. El contenido de cofres y del bestiario. La próxima investigación de formato sigue siendo Trimps.
+
 ## 2026-12-10 — Revisión del PR 13
 
 Revisión independiente del lector de Terraria. `node --test` sigue en verde (112) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida: el `.plr` solo se descifra. El nombre, la semilla y la investigación salen escapados.

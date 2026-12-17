@@ -4,7 +4,7 @@
 // pack3() hoy devuelve el bitfield tal cual; las versiones viejas usan unpack2 o unpack.
 
 import { edificios, logros, mejoras } from './catalogo.js';
-import { AURAS, ETAPA_AURA_SECUNDARIA, ETAPAS_DRAGON, LECHES, NIVELES_SANTA } from './especiales.js';
+import { AURAS, ETAPA_AURA_SECUNDARIA, ETAPAS_DRAGON, LECHES, NIVELES_SANTA, SONIDOS_GALLETA } from './especiales.js';
 import { detalleMinijuego, leerMinijuegos, panelesMinijuegos, seccionesMinijuegos } from './minijuegos.js';
 import { LIMITE_CODIGO, MENSAJE_LARGO } from '../../nucleo/decodificar.js';
 import { formatearFotogramas } from '../../nucleo/numeros.js';
@@ -34,15 +34,17 @@ const MAX_PIPES = 30;
 const MAX_DIGITOS = 100;
 const FECHA_MAXIMA = 8.64e15;
 
-// Índices de la sección 4 que este lector pasa por numero(). La temporada (22)
-// y la bóveda (47) no van: WriteSave guarda Game.vault como ids unidos por coma,
-// y una partida que esconde varias decenas de mejoras ahí pasa los 100 caracteres
-// sin que haya ningún número roto. Si se suma otro misc[n] numérico, hay que
-// agregarlo acá para que el aviso coincida con lo que de verdad se pone en cero.
+// Índices de la sección 4 que, si traen más de MAX_DIGITOS, este lector pone en
+// cero. La temporada (22) y la bóveda (47) no van: WriteSave guarda Game.vault
+// como ids unidos por coma, y una partida que esconde varias decenas de mejoras
+// ahí pasa los 100 caracteres sin que haya ningún número roto. La investigación
+// (12), el sonido (38) y las fortunas (49 y 50) tampoco: un texto enorme se
+// muestra como desconocido, no se pasa a cero. Si se suma otro misc[n] numérico
+// que sí se anula, hay que agregarlo acá para que el aviso coincida.
 const INDICES_NUMERICOS_STATS = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21,
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21,
   23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41,
-  42, 43, 46, 48, 51, 52,
+  42, 43, 44, 45, 46, 48, 51, 52, 53, 54,
 ];
 
 // Un conteo de promesas, renos o devoradores por encima de esto no es una partida.
@@ -571,6 +573,95 @@ function textoTiempo(fotogramas) {
   return formatearFotogramas(fotogramas);
 }
 
+// researchT en -1 es el centinela de "ya terminó" (el lazo de lógica lo pone
+// ahí y pasa nextResearch a 0). Otro negativo no es ese centinela.
+function leerTiempoInvestigacion(texto, advertencias) {
+  const leido = enteroLimpio(texto);
+  if (!leido.presente) return 0;
+  if (leido.valor == null) {
+    advertencias.push('El tiempo de la investigación no es un número entero. Lo dejé en cero.');
+    return 0;
+  }
+  if (leido.valor === -1) return -1;
+  if (leido.valor < 0) {
+    advertencias.push('El tiempo de la investigación es negativo y no es el -1 de «ya terminó». Lo muestro igual.');
+    return leido.valor;
+  }
+  const segundos = Math.round(leido.valor / 30);
+  if (!Number.isFinite(segundos) || segundos > 1e12) {
+    advertencias.push('El tiempo de la investigación es desmedido. Lo muestro igual.');
+  }
+  return leido.valor;
+}
+
+// nextResearch es el id de una mejora. El 0 no es la mejora 0: el juego lo
+// trata como "no hay ninguna" (`if (Game.nextResearch)`).
+function leerInvestigacion(idTexto, tiempoTexto, advertencias) {
+  const fotogramas = leerTiempoInvestigacion(tiempoTexto, advertencias);
+  const leido = enteroLimpio(idTexto);
+  if (!leido.presente || leido.valor === 0) {
+    return { id: 0, nombre: 'Ninguna', fotogramas };
+  }
+  if (leido.valor == null) {
+    advertencias.push('La investigación no es un id entero. La muestro como desconocida.');
+    return { id: null, nombre: 'desconocida', fotogramas };
+  }
+  if (!Number.isInteger(leido.valor) || leido.valor < 0 || leido.valor >= mejoras.length) {
+    advertencias.push(`La investigación ${leido.valor} no está en el catálogo de mejoras. La muestro como desconocida.`);
+    const nombre = leido.valor < 0 ? `desconocida (${leido.valor})` : `Mejora desconocida #${leido.valor}`;
+    return { id: leido.valor, nombre, fotogramas };
+  }
+  return { id: leido.valor, nombre: mejoras[leido.valor], fotogramas };
+}
+
+function textoInvestigacion(fotogramas) {
+  if (fotogramas === -1) return 'ya terminó';
+  return textoTiempo(fotogramas);
+}
+
+// fortuneGC y fortuneCPS son banderas. El cartel las ofrece si el valor es
+// falsy. 0 es no, 1 es sí. Otro número no se disfraza.
+function leerBandera(texto, advertencias, etiqueta) {
+  const leido = enteroLimpio(texto);
+  if (!leido.presente || leido.valor === 0) return { valor: 0, texto: 'No' };
+  if (leido.valor === 1) return { valor: 1, texto: 'Sí' };
+  if (leido.valor == null) {
+    advertencias.push(`La ${etiqueta} no es un 0 o un 1. No la tomo como clickeada.`);
+    return { valor: null, texto: 'no es un sí/no' };
+  }
+  advertencias.push(`La ${etiqueta} vale ${leido.valor}. El juego la usa como sí/no: 0 es no y 1 es sí.`);
+  return { valor: leido.valor, texto: String(leido.valor) };
+}
+
+// lumpT es Date.now() de cuando el terrón empezó. LoadSave hace
+// `spl[44] ? parseInt(spl[44]) : Date.now()`: el string "0" es truthy y se
+// queda. Solo el campo vacío pasa a la hora de cargar. Un 0 no es una fecha
+// que mostremos, y no inventamos "ahora".
+function leerMarcaTerron(texto, advertencias) {
+  if (texto == null || texto === '' || texto === '0') return 0;
+  return leerFecha(texto, advertencias, 'arranque del terrón');
+}
+
+// Desde la 2.022, lumpRefill son fotogramas que faltan (doLumps lo descuenta).
+// getLumpRefillMax es fps*60*15, 15 minutos. Antes el juego tira el valor
+// guardado y pone fps*60. El rótulo viejo de WriteSave habla de una fecha.
+const VERSION_RELLENO_FOTOGRAMAS = 2.022;
+const RELLENO_VERSION_VIEJA = 30 * 60;
+
+function leerRellenoTerron(texto, version, advertencias) {
+  if (version < VERSION_RELLENO_FOTOGRAMAS) {
+    advertencias.push('Esta partida es anterior a la 2.022. Al cargar, el juego descarta la espera guardada del terrón y pone 60 segundos.');
+    return RELLENO_VERSION_VIEJA;
+  }
+  return leerFotogramas(texto, advertencias, 'la espera del terrón');
+}
+
+function textoRelleno(fotogramas) {
+  if (fotogramas === 0) return 'se puede rellenar';
+  if (fotogramas < 0) return 'un tiempo negativo';
+  return formatearFotogramas(fotogramas);
+}
+
 function leerBoveda(texto, advertencias) {
   if (!texto) return { entradas: [], omitida: false, invalidas: 0 };
   if (texto.length > MAX_LARGO_BOVEDA) {
@@ -849,6 +940,14 @@ function decodificarPlano(texto) {
   };
   const volumen = leerVolumen(misc[39], advertencias, 'volumen');
   const volumenMusica = leerVolumen(misc[52], advertencias, 'volumen de la música');
+  const investigacion = leerInvestigacion(misc[12], misc[13], advertencias);
+  const sonidoGalleta = idEnLista(misc[38], SONIDOS_GALLETA, advertencias, 'del sonido de la galleta dorada', false);
+  const arranqueTerron = leerMarcaTerron(misc[44], advertencias);
+  const rellenoTerron = leerRellenoTerron(misc[45], version, advertencias);
+  const fortunaDorada = leerBandera(misc[49], advertencias, 'fortuna de galleta dorada');
+  const fortunaCps = leerBandera(misc[50], advertencias, 'fortuna de g/s');
+  const galletasRegaladas = leerConteo(misc[53], advertencias, 'galletas regaladas');
+  const galletasRecibidas = leerConteo(misc[54], advertencias, 'galletas recibidas');
 
   const datos = {
     version: versionTexto,
@@ -910,6 +1009,14 @@ function decodificarPlano(texto) {
     auraDragon2,
     volumen,
     volumenMusica,
+    investigacion,
+    sonidoGalleta,
+    arranqueTerron,
+    rellenoTerron,
+    fortunaDorada,
+    fortunaCps,
+    galletasRegaladas,
+    galletasRecibidas,
     leche,
     boveda,
     heraldos: numero(misc[48], true),
@@ -958,7 +1065,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
       { etiqueta: 'Galletas doradas', numero: datos.galletasDoradas, detalle: `${formatear(datos.galletasDoradasAscension)} en esta ascensión.` },
       { etiqueta: 'Temporada', texto: datos.temporada.nombre, detalle: temporadaDetalle },
       { etiqueta: 'Leche', texto: datos.leche.nombre, detalle: datos.leche.id == null ? 'El save no trae un id de la lista.' : `Id ${formatear(datos.leche.id)} de Game.AllMilks.` },
-      { etiqueta: 'Terrones de azúcar', numero: datos.terrones, detalle: `${formatear(datos.terronesTotales)} cosechados en total. El que está creciendo es ${datos.tipoTerron.nombre}.` },
+      { etiqueta: 'Terrones de azúcar', numero: datos.terrones, detalle: `${formatear(datos.terronesTotales)} cosechados en total. El que está creciendo es ${datos.tipoTerron.nombre}. ${fraseRelleno(datos.rellenoTerron)}` },
       { etiqueta: 'Edificios en total', numero: datos.edificiosTotal },
     ],
   };
@@ -1063,6 +1170,24 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     ],
   };
 
+  const panelExtras = {
+    id: 'extras',
+    tipo: 'tarjetas',
+    titulo: 'Investigación, sonido y regalos',
+    nota: 'La investigación y las fortunas vuelven a cero al reencarnar. El sonido, el terrón y las galletas regaladas y recibidas no: esos solo se reinician en el hard reset.',
+    items: [
+      { etiqueta: 'Investigación', texto: datos.investigacion.nombre, detalle: detalleInvestigacion(datos.investigacion) },
+      { etiqueta: 'Tiempo de investigación', texto: textoInvestigacion(datos.investigacion.fotogramas), detalle: detalleTiempoInvestigacion(datos.investigacion.fotogramas) },
+      { etiqueta: 'Sonido de la galleta dorada', texto: datos.sonidoGalleta.nombre, detalle: detalleSonido(datos.sonidoGalleta) },
+      { etiqueta: 'El terrón empezó', fecha: datos.arranqueTerron, detalle: 'En milisegundos. Si el campo venía vacío, el juego pone la hora al cargar. Un 0 guardado se queda en 0 y acá queda como desconocido.' },
+      { etiqueta: 'Espera para rellenar', texto: textoRelleno(datos.rellenoTerron), detalle: detalleRelleno(datos.rellenoTerron) },
+      { etiqueta: 'Fortuna de galleta dorada', texto: datos.fortunaDorada.texto, detalle: 'El cartel dice «¡Hoy es tu día de suerte!». Sí quiere decir que ya se clickeó en esta ascensión.' },
+      { etiqueta: 'Fortuna de g/s', texto: datos.fortunaCps.texto, detalle: 'El cartel dice «Tus números de la suerte son:». Clickearla da una hora de g/s. El aviso dice que el tope es el doble de la banca; el código da el mínimo entre esa hora y las galletas que ya tenés.' },
+      { etiqueta: 'Galletas regaladas', numero: datos.galletasRegaladas, detalle: 'La suma de lo enviado. Cada regalo gasta entre 1 y 1.000 galletas. Solo el hard reset la pone en cero.' },
+      { etiqueta: 'Galletas recibidas', numero: datos.galletasRecibidas, detalle: 'La suma de lo canjeado. Solo el hard reset la pone en cero.' },
+    ],
+  };
+
   const panelBoveda = {
     id: 'boveda',
     tipo: 'lista',
@@ -1084,7 +1209,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     items: itemsMods,
   };
 
-  return [resumen, panelEdificios, ...panelesMinijuegos(datos.minijuegos, formatear), panelProgreso, panelPrestigio, panelEspeciales, panelBoveda, panelMods];
+  return [resumen, panelEdificios, ...panelesMinijuegos(datos.minijuegos, formatear), panelProgreso, panelPrestigio, panelEspeciales, panelExtras, panelBoveda, panelMods];
 }
 
 function detalleDragon(dragon) {
@@ -1109,6 +1234,37 @@ function detalleVolumen(valor, defecto, musica) {
     : 'El deslizador va de 0 a 100.';
   if (valor !== 0) return base;
   return `${base} Si el campo venía vacío, el juego pone ${defecto} al cargar. Un 0 guardado se queda en 0.`;
+}
+
+function detalleInvestigacion(investigacion) {
+  if (investigacion.id == null) return 'El campo no es un id de mejora.';
+  if (investigacion.id === 0) return 'No hay una en curso. El 0 no es la primera mejora de la lista: el juego lo trata como ninguna.';
+  if (!Number.isInteger(investigacion.id) || investigacion.id < 0 || investigacion.id >= mejoras.length) {
+    return `El id ${investigacion.id} no está en el catálogo de mejoras. No lo paso a 0.`;
+  }
+  return `Id ${investigacion.id} del catálogo de mejoras. Vuelve a cero al reencarnar.`;
+}
+
+function detalleTiempoInvestigacion(fotogramas) {
+  if (fotogramas === -1) return 'El -1 es el centinela de «ya terminó». No es una duración. Al terminar, el juego pone el id en 0.';
+  return `${fotogramas} fotogramas, a 30 por segundo. El Bingo/Centro de investigación arranca en 30 minutos; el save guarda lo que quedaba.`;
+}
+
+function detalleSonido(sonido) {
+  const id = sonido.id == null ? 'Sin id.' : `Id ${sonido.id} de 0 a ${SONIDOS_GALLETA.length - 1}.`;
+  return `${id} No vuelve a cero al reencarnar. Solo el hard reset lo pasa a Sin sonido.`;
+}
+
+function fraseRelleno(fotogramas) {
+  if (fotogramas === 0) return 'Ya se puede gastar un terrón para rellenar un minijuego.';
+  if (fotogramas < 0) return 'La espera para rellenarlo es negativa.';
+  return `Faltan ${formatearFotogramas(fotogramas)} para volver a rellenarlo.`;
+}
+
+function detalleRelleno(fotogramas) {
+  const base = 'Fotogramas que faltan. Al gastar un terrón, el tope es 15 minutos. No es una fecha.';
+  if (fotogramas === 0) return `${base} 0 quiere decir que ya se puede.`;
+  return base;
 }
 
 function minijuegoDe(datos, indice) {
@@ -1173,6 +1329,9 @@ const NOTAS_COOKIE = [
   'La apariencia de Tú son índices de genes. El nombre visual de cada opción no está en el save.',
   'La bóveda es la lista de mejoras escondidas. Cada id usa el mismo catálogo que las mejoras. Si no está en la lista, el nombre dice desconocida y conserva el número.',
   'La promesa a las ancianas es Game.pledges, la mejora Promesa a las ancianas. No es el Pacto de anciana.',
+  'La investigación es el id de una mejora. El 0 es ninguna, no la primera del catálogo. El tiempo en -1 quiere decir que ya terminó.',
+  'El sonido de la galleta dorada es una de las cinco opciones del selector. El terrón guarda cuándo empezó, en milisegundos. La espera para rellenarlo son fotogramas, no una fecha.',
+  'Las fortunas son de esta ascensión: 0 es no y 1 es sí. Las galletas regaladas y recibidas suman los regalos. Solo el hard reset las pone en cero.',
   'Lo que venga después del campo de estadísticas 54 queda en Ids y campos sin nombre, con el texto crudo.',
   'El prestigio que se muestra es el guardado. Al importar, el juego lo vuelve a calcular con las galletas entregadas, así que puede diferir del número de acá.',
   'Las horneadas en total son la suma de las de esta ascensión y las entregadas al ascender. El juego las muestra así. No es un campo propio del save.',
@@ -1378,6 +1537,24 @@ export function armarExportacion(datos) {
           campo('Galletas en brillantes', datos.devoradores?.galletasBrillantes, 'numero', 'SaveWrinklers().amountShinies.'),
           campo('Volumen', datos.volumen, 'entero', 'Porcentaje del deslizador, de 0 a 100. Vacío se muestra como 0 y el juego pone 75 al cargar. Un 0 guardado se queda en 0.'),
           campo('Volumen de la música', datos.volumenMusica, 'entero', 'Porcentaje. El deslizador está en la versión de escritorio. Vacío se muestra como 0 y el juego pone 50 al cargar. Un 0 guardado se queda en 0.'),
+        ],
+      },
+      {
+        id: 'extras',
+        titulo: 'Investigación, sonido y regalos',
+        nota: 'La investigación y las fortunas vuelven a cero al reencarnar. El sonido, el terrón y las galletas regaladas y recibidas no: esos solo se reinician en el hard reset. La espera del terrón son fotogramas. El rótulo viejo de WriteSave la llama fecha, y el código de ahora la descuenta un tick por vez.',
+        campos: [
+          campo('Investigación', datos.investigacion?.nombre, 'texto', datos.investigacion?.id == null ? 'El campo no es un id.' : `Id ${datos.investigacion?.id}. El 0 es ninguna, no la primera mejora.`),
+          campo('Tiempo de investigación', datos.investigacion?.fotogramas, 'entero', 'Fotogramas. -1 quiere decir que ya terminó.'),
+          campo('Tiempo de investigación, legible', textoInvestigacion(datos.investigacion?.fotogramas), 'texto', 'Los mismos fotogramas, o el centinela.'),
+          campo('Sonido de la galleta dorada', datos.sonidoGalleta?.nombre, 'texto', datos.sonidoGalleta?.id == null ? 'Sin id.' : `Id ${datos.sonidoGalleta.id} de 0 a ${SONIDOS_GALLETA.length - 1}.`),
+          campo('El terrón empezó', datos.arranqueTerron, 'fecha', 'Game.lumpT, en milisegundos. Vacío se muestra como desconocido: al cargar, el juego pone la hora. Un 0 guardado se queda en 0.'),
+          campo('Espera para rellenar', datos.rellenoTerron, 'entero', 'Fotogramas que faltan. 0 quiere decir que ya se puede. En una versión anterior a la 2.022 el juego pone 1.800 y descarta lo guardado.'),
+          campo('Espera para rellenar, legible', textoRelleno(datos.rellenoTerron), 'texto', 'Los mismos fotogramas, pasados a tiempo.'),
+          campo('Fortuna de galleta dorada', datos.fortunaDorada?.texto, 'texto', '0 es no y 1 es sí. El cartel es «¡Hoy es tu día de suerte!».'),
+          campo('Fortuna de g/s', datos.fortunaCps?.texto, 'texto', '0 es no y 1 es sí. El cartel es «Tus números de la suerte son:». Da una hora de g/s: el aviso dice el doble de la banca y el código topa en las galletas que ya tenés.'),
+          campo('Galletas regaladas', datos.galletasRegaladas, 'entero', 'Suma de lo enviado. Cada regalo gasta entre 1 y 1.000. Solo el hard reset la pone en cero.'),
+          campo('Galletas recibidas', datos.galletasRecibidas, 'entero', 'Suma de lo canjeado. Solo el hard reset la pone en cero.'),
         ],
       },
       {

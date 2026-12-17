@@ -133,3 +133,14 @@ export const ETAPAS_DRAGON = [
   { nombre: DRAGON, accion: 'Adiestrar aura secundaria' },
   { nombre: DRAGON, accion: 'Tu dragón está adiestrado del todo.' },
 ];
+
+// Game.chimeType. El selector "Golden cookie sound selector" arma estas cinco
+// opciones y les pasa loc(). El español sale de loc/ES.js, bajada el 2026-12-17.
+// El 0 es "Sin sonido", una opción de verdad, no un campo vacío.
+export const SONIDOS_GALLETA = [
+  'Sin sonido',
+  'Campanilla',
+  'Fortuna',
+  'Platillo',
+  'Chirrido',
+];

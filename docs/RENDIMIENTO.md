@@ -171,3 +171,28 @@ Los módulos de `js/lectores/terraria/` más `js/nucleo/binario.js` suman unos 6
 El primer pintado dio 36 ms de mediana (56, 36, 32, 32 y 36). Con el CPU a 4×, el frame de Elluis quedó en 111 ms y 2 137 nodos. Importar los lectores en un proceso nuevo tarda unos 10 ms (antes, unos 8).
 
 Un `.plr` sintético de 3,7 KB, ya cifrado, se abre en 0,21 ms. La cabecera de un `.wld` sintético (494 B, sin bloques) sale en 0,05 ms. Un mundo de 80 MB no se pide entero: el plan lee la cabecera y, como mucho, 4 KB del pie.
+
+## 2026-12-17 — investigación, sonido y regalos
+
+Misma clase de máquina (Linux 6.12.115+, Node v22.24.0, Chrome headless, 4 núcleos, 16 GB). No toqué el reuso del base64 ni los otros lectores. Se sumó el panel de investigación, sonido, terrón, fortunas y regalos de Cookie Clicker.
+
+El peso cambió por `formato.js` y los cinco nombres de `especiales.js`. El catálogo no se movió.
+
+| | 10 dic | 17 dic |
+| --- | ---: | ---: |
+| Total | 369 443 B | 380 949 B |
+| Gzip | 106 618 B | 109 283 B |
+| JS | 358 097 B | 369 603 B |
+| HTML | 2 525 B | 2 525 B |
+
+`formato.js` pasó a 78 082 B (19 957 B gzip). `especiales.js` pasó a 4 146 B (1 667 B gzip).
+
+| Caso de Cookie Clicker | 10 dic | 17 dic |
+| --- | ---: | ---: |
+| Fixture de Elluis | 0,64 ms | 0,83 ms |
+| Sintético, 400 KB de plano, escapado | 6,2 ms | 7,5 ms |
+| Basura de 2 MB, rechazada | 21,0 ms | 26,1 ms |
+
+En el desglose, abrir el código del fixture son 0,08 ms y el botón entero 0,39 ms. En el de 400 KB, abrirlo son 4,9 ms de los 7,5. En la basura de 2 MB, 16 ms de los 26. El panel nuevo no es ese costo: son 2 624 B de HTML y 0,06 ms. Los once paneles juntos pesan 78 320 B y se arman en 1,2 ms.
+
+El primer pintado dio 40 ms de mediana (84, 40, 32, 40 y 44). Con el CPU a 4×, el frame de Elluis quedó en 149 ms y 2 178 nodos (antes, 111 ms y 2 137). Importar los lectores en un proceso nuevo tarda unos 13 ms (antes, unos 10). La partida de Elluis sigue sin avisos.

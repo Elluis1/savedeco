@@ -930,3 +930,116 @@ test('la promesa, el dragón y la bóveda aguantan saves rotos, vacíos y enorme
   assert.equal(otro.datos.boveda, undefined);
   assert.equal(otro.datos.promesas, undefined);
 });
+
+test('la investigación, el sonido y los regalos aguantan saves rotos, vacíos y enormes', () => {
+  const vacio = decodificarAutomatico('');
+  assert.equal(vacio.ok, false);
+  assert.equal(vacio.datos, undefined);
+
+  const corto = decodificarAutomatico(partida());
+  assert.equal(corto.ok, true, corto.error);
+  assert.equal(corto.datos.investigacion.nombre, 'Ninguna');
+  assert.equal(corto.datos.investigacion.fotogramas, 0);
+  assert.equal(corto.datos.sonidoGalleta.nombre, 'Sin sonido');
+  assert.equal(corto.datos.arranqueTerron, 0);
+  assert.equal(corto.datos.rellenoTerron, 0);
+  assert.equal(corto.datos.fortunaDorada.texto, 'No');
+  assert.equal(corto.datos.fortunaCps.texto, 'No');
+  assert.equal(corto.datos.galletasRegaladas, 0);
+  assert.equal(corto.datos.galletasRecibidas, 0);
+  assert.equal(corto.advertencias.some((aviso) => aviso.includes('desconocid')), false);
+  assert.equal(corto.advertencias.some((aviso) => aviso.includes('investigación')), false);
+
+  const truncado = exigirError(partida({ misc: '10' }));
+  assert.equal(truncado.error, MENSAJE_TRUNCADO);
+
+  const misc = Array.from({ length: 55 }, () => '0');
+  misc[12] = '<script>alert(1)</script>';
+  misc[13] = '-5';
+  misc[38] = '99';
+  misc[44] = 'no-es-fecha';
+  misc[45] = '-3';
+  misc[49] = '2';
+  misc[50] = 'hola';
+  misc[53] = '-8';
+  misc[54] = '9'.repeat(20);
+  const roto = decodificarAutomatico(partida({ misc }));
+  assert.equal(roto.ok, true, roto.error);
+  assert.equal(roto.datos.investigacion.nombre, 'desconocida');
+  assert.equal(roto.datos.investigacion.id, null);
+  assert.equal(roto.datos.investigacion.fotogramas, -5);
+  assert.equal(roto.datos.sonidoGalleta.nombre, 'desconocido (99)');
+  assert.equal(roto.datos.arranqueTerron, 0);
+  assert.equal(roto.datos.rellenoTerron, -3);
+  assert.equal(roto.datos.fortunaDorada.texto, '2');
+  assert.equal(roto.datos.fortunaCps.texto, 'no es un sí/no');
+  assert.equal(roto.datos.galletasRegaladas, -8);
+  assert.ok(roto.datos.galletasRecibidas > 1e12);
+  const html = renderizarPaneles(roto.paneles, (valor) => String(valor));
+  assert.equal(html.includes('<script'), false);
+  assert.equal(html.includes('alert(1)'), false);
+  assert.equal(html.includes('9'.repeat(20)), false);
+  assert.ok(html.includes('desconocido (99)'));
+  assert.ok(html.includes('no es un sí/no'));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('investigación')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('sonido')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('arranque del terrón')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('espera del terrón')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('fortuna de galleta dorada')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('fortuna de g/s')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('galletas regaladas')));
+  assert.ok(roto.advertencias.some((aviso) => aviso.includes('galletas recibidas')));
+
+  const vieja = decodificarAutomatico(partida({ version: '2.021', misc }));
+  assert.equal(vieja.ok, true, vieja.error);
+  assert.equal(vieja.datos.rellenoTerron, 1800);
+  assert.ok(vieja.advertencias.some((aviso) => aviso.includes('2.022')));
+  assert.equal(vieja.advertencias.some((aviso) => aviso.includes('espera del terrón es negativo')), false);
+
+  const gigante = '1'.repeat(70_000);
+  const miscGigante = Array.from({ length: 55 }, () => '0');
+  miscGigante[12] = gigante;
+  const { valor: deMas, ms } = medir(() => decodificarAutomatico(partida({ misc: miscGigante })));
+  assert.ok(ms < 200, `tardó ${ms.toFixed(0)} ms`);
+  assert.equal(deMas.ok, true, deMas.error);
+  assert.equal(deMas.datos.investigacion.nombre, 'desconocida');
+  assert.equal(deMas.datos.investigacion.id, null);
+  assert.equal(deMas.advertencias.some((aviso) => aviso.includes('demasiado largo')), false);
+  assert.ok(deMas.advertencias.some((aviso) => aviso.includes('no es un id entero')));
+  const htmlGigante = renderizarPaneles(deMas.paneles, (valor) => String(valor));
+  assert.ok(htmlGigante.length < 200_000, htmlGigante.length);
+  assert.equal(htmlGigante.includes(gigante.slice(0, 200)), false);
+  assert.equal(htmlGigante.includes('Lo dejé en cero'), false);
+
+  const miscLargo = Array.from({ length: 55 }, () => '0');
+  miscLargo[38] = '2'.repeat(120);
+  miscLargo[49] = '1'.repeat(120);
+  const largo = decodificarAutomatico(partida({ misc: miscLargo }));
+  assert.equal(largo.ok, true, largo.error);
+  assert.equal(largo.datos.sonidoGalleta.nombre, 'desconocido');
+  assert.equal(largo.datos.fortunaDorada.texto, 'no es un sí/no');
+  assert.equal(largo.advertencias.some((aviso) => aviso.includes('demasiado largo')), false);
+
+  const miscTiempo = Array.from({ length: 55 }, () => '0');
+  miscTiempo[13] = '9'.repeat(120);
+  const tiempoLargo = decodificarAutomatico(partida({ misc: miscTiempo }));
+  assert.equal(tiempoLargo.ok, true, tiempoLargo.error);
+  assert.equal(tiempoLargo.datos.investigacion.fotogramas, 0);
+  assert.ok(tiempoLargo.advertencias.some((aviso) => aviso.includes('demasiado largo')));
+
+  const miscFuera = Array.from({ length: 55 }, () => '0');
+  miscFuera[12] = '99999';
+  const fuera = decodificarAutomatico(partida({ misc: miscFuera }));
+  assert.equal(fuera.ok, true, fuera.error);
+  assert.equal(fuera.datos.investigacion.nombre, 'Mejora desconocida #99999');
+  const detalleFuera = fuera.paneles.find((item) => item.id === 'extras').items.find((item) => item.etiqueta === 'Investigación').detalle;
+  assert.match(detalleFuera, /no está en el catálogo/);
+  assert.equal(detalleFuera.includes('del catálogo de mejoras'), false);
+
+  const otro = decodificarAutomatico('GATITOS-SAVE con investigación 65 y un <script> que no es de esta partida');
+  assert.equal(otro.ok, true);
+  assert.equal(otro.juego, 'gatitos');
+  assert.equal(otro.datos.investigacion, undefined);
+  assert.equal(otro.datos.galletasRegaladas, undefined);
+  assert.equal(otro.datos.sonidoGalleta, undefined);
+});

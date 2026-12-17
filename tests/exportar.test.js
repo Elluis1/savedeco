@@ -265,6 +265,17 @@ test('la partida de Elluis arma texto, CSV y JSON', () => {
   assert.equal(musica.valor, 0);
   assert.ok(musica.nota.includes('se queda en 0'));
   assert.equal(seccion(datos, 'boveda').tabla.filas.length, 0);
+  const extras = seccion(datos, 'extras');
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Investigación').valor, 'Ninguna');
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Tiempo de investigación').valor, -1);
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Tiempo de investigación, legible').valor, 'ya terminó');
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Sonido de la galleta dorada').valor, 'Sin sonido');
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'El terrón empezó').valor, 1792351784313);
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Espera para rellenar').valor, 0);
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Fortuna de galleta dorada').valor, 'Sí');
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Fortuna de g/s').valor, 'Sí');
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Galletas regaladas').valor, 0);
+  assert.equal(extras.campos.find((campo) => campo.etiqueta === 'Galletas recibidas').valor, 0);
   assert.equal(sinNombre.tabla.filas.find((fila) => fila.gen === 'color de pelo').indice.valor, 1);
 
   assert.equal(seccion(datos, 'efectos').tabla.filas[0].nombre, 'Frenesí');
