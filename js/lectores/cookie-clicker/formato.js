@@ -34,15 +34,17 @@ const MAX_PIPES = 30;
 const MAX_DIGITOS = 100;
 const FECHA_MAXIMA = 8.64e15;
 
-// Índices de la sección 4 que este lector pasa por numero(). La temporada (22)
-// y la bóveda (47) no van: WriteSave guarda Game.vault como ids unidos por coma,
-// y una partida que esconde varias decenas de mejoras ahí pasa los 100 caracteres
-// sin que haya ningún número roto. Si se suma otro misc[n] numérico, hay que
-// agregarlo acá para que el aviso coincida con lo que de verdad se pone en cero.
+// Índices de la sección 4 que, si traen más de MAX_DIGITOS, este lector pone en
+// cero. La temporada (22) y la bóveda (47) no van: WriteSave guarda Game.vault
+// como ids unidos por coma, y una partida que esconde varias decenas de mejoras
+// ahí pasa los 100 caracteres sin que haya ningún número roto. La investigación
+// (12), el sonido (38) y las fortunas (49 y 50) tampoco: un texto enorme se
+// muestra como desconocido, no se pasa a cero. Si se suma otro misc[n] numérico
+// que sí se anula, hay que agregarlo acá para que el aviso coincida.
 const INDICES_NUMERICOS_STATS = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-  23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
-  42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54,
+  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+  23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 39, 40, 41,
+  42, 43, 44, 45, 46, 48, 51, 52, 53, 54,
 ];
 
 // Un conteo de promesas, renos o devoradores por encima de esto no es una partida.
@@ -1172,7 +1174,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
     id: 'extras',
     tipo: 'tarjetas',
     titulo: 'Investigación, sonido y regalos',
-    nota: 'La investigación y las fortunas vuelven a cero al reencarnar. El sonido, el terrón y las galletas regaladas no: esos solo se reinician en el hard reset.',
+    nota: 'La investigación y las fortunas vuelven a cero al reencarnar. El sonido, el terrón y las galletas regaladas y recibidas no: esos solo se reinician en el hard reset.',
     items: [
       { etiqueta: 'Investigación', texto: datos.investigacion.nombre, detalle: detalleInvestigacion(datos.investigacion) },
       { etiqueta: 'Tiempo de investigación', texto: textoInvestigacion(datos.investigacion.fotogramas), detalle: detalleTiempoInvestigacion(datos.investigacion.fotogramas) },
@@ -1180,7 +1182,7 @@ export function armarPaneles(datos, formatear = (valor) => String(valor)) {
       { etiqueta: 'El terrón empezó', fecha: datos.arranqueTerron, detalle: 'En milisegundos. Si el campo venía vacío, el juego pone la hora al cargar. Un 0 guardado se queda en 0 y acá queda como desconocido.' },
       { etiqueta: 'Espera para rellenar', texto: textoRelleno(datos.rellenoTerron), detalle: detalleRelleno(datos.rellenoTerron) },
       { etiqueta: 'Fortuna de galleta dorada', texto: datos.fortunaDorada.texto, detalle: 'El cartel dice «¡Hoy es tu día de suerte!». Sí quiere decir que ya se clickeó en esta ascensión.' },
-      { etiqueta: 'Fortuna de g/s', texto: datos.fortunaCps.texto, detalle: 'El cartel dice «Tus números de la suerte son:». Clickearla da una hora de g/s, con tope del doble de la banca.' },
+      { etiqueta: 'Fortuna de g/s', texto: datos.fortunaCps.texto, detalle: 'El cartel dice «Tus números de la suerte son:». Clickearla da una hora de g/s. El aviso dice que el tope es el doble de la banca; el código da el mínimo entre esa hora y las galletas que ya tenés.' },
       { etiqueta: 'Galletas regaladas', numero: datos.galletasRegaladas, detalle: 'La suma de lo enviado. Cada regalo gasta entre 1 y 1.000 galletas. Solo el hard reset la pone en cero.' },
       { etiqueta: 'Galletas recibidas', numero: datos.galletasRecibidas, detalle: 'La suma de lo canjeado. Solo el hard reset la pone en cero.' },
     ],
@@ -1237,12 +1239,15 @@ function detalleVolumen(valor, defecto, musica) {
 function detalleInvestigacion(investigacion) {
   if (investigacion.id == null) return 'El campo no es un id de mejora.';
   if (investigacion.id === 0) return 'No hay una en curso. El 0 no es la primera mejora de la lista: el juego lo trata como ninguna.';
+  if (!Number.isInteger(investigacion.id) || investigacion.id < 0 || investigacion.id >= mejoras.length) {
+    return `El id ${investigacion.id} no está en el catálogo de mejoras. No lo paso a 0.`;
+  }
   return `Id ${investigacion.id} del catálogo de mejoras. Vuelve a cero al reencarnar.`;
 }
 
 function detalleTiempoInvestigacion(fotogramas) {
   if (fotogramas === -1) return 'El -1 es el centinela de «ya terminó». No es una duración. Al terminar, el juego pone el id en 0.';
-  return `${fotogramas} fotogramas, a 30 por segundo. El centro de bingo arranca en 30 minutos; el save guarda lo que quedaba.`;
+  return `${fotogramas} fotogramas, a 30 por segundo. El Bingo/Centro de investigación arranca en 30 minutos; el save guarda lo que quedaba.`;
 }
 
 function detalleSonido(sonido) {
@@ -1537,7 +1542,7 @@ export function armarExportacion(datos) {
       {
         id: 'extras',
         titulo: 'Investigación, sonido y regalos',
-        nota: 'La investigación y las fortunas vuelven a cero al reencarnar. El sonido, el terrón y las galletas regaladas no: esos solo se reinician en el hard reset. La espera del terrón son fotogramas. El rótulo viejo de WriteSave la llama fecha, y el código de ahora la descuenta un tick por vez.',
+        nota: 'La investigación y las fortunas vuelven a cero al reencarnar. El sonido, el terrón y las galletas regaladas y recibidas no: esos solo se reinician en el hard reset. La espera del terrón son fotogramas. El rótulo viejo de WriteSave la llama fecha, y el código de ahora la descuenta un tick por vez.',
         campos: [
           campo('Investigación', datos.investigacion?.nombre, 'texto', datos.investigacion?.id == null ? 'El campo no es un id.' : `Id ${datos.investigacion?.id}. El 0 es ninguna, no la primera mejora.`),
           campo('Tiempo de investigación', datos.investigacion?.fotogramas, 'entero', 'Fotogramas. -1 quiere decir que ya terminó.'),
@@ -1547,7 +1552,7 @@ export function armarExportacion(datos) {
           campo('Espera para rellenar', datos.rellenoTerron, 'entero', 'Fotogramas que faltan. 0 quiere decir que ya se puede. En una versión anterior a la 2.022 el juego pone 1.800 y descarta lo guardado.'),
           campo('Espera para rellenar, legible', textoRelleno(datos.rellenoTerron), 'texto', 'Los mismos fotogramas, pasados a tiempo.'),
           campo('Fortuna de galleta dorada', datos.fortunaDorada?.texto, 'texto', '0 es no y 1 es sí. El cartel es «¡Hoy es tu día de suerte!».'),
-          campo('Fortuna de g/s', datos.fortunaCps?.texto, 'texto', '0 es no y 1 es sí. El cartel es «Tus números de la suerte son:».'),
+          campo('Fortuna de g/s', datos.fortunaCps?.texto, 'texto', '0 es no y 1 es sí. El cartel es «Tus números de la suerte son:». Da una hora de g/s: el aviso dice el doble de la banca y el código topa en las galletas que ya tenés.'),
           campo('Galletas regaladas', datos.galletasRegaladas, 'entero', 'Suma de lo enviado. Cada regalo gasta entre 1 y 1.000. Solo el hard reset la pone en cero.'),
           campo('Galletas recibidas', datos.galletasRecibidas, 'entero', 'Suma de lo canjeado. Solo el hard reset la pone en cero.'),
         ],

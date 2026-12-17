@@ -1004,9 +1004,37 @@ test('la investigación, el sonido y los regalos aguantan saves rotos, vacíos y
   assert.equal(deMas.ok, true, deMas.error);
   assert.equal(deMas.datos.investigacion.nombre, 'desconocida');
   assert.equal(deMas.datos.investigacion.id, null);
+  assert.equal(deMas.advertencias.some((aviso) => aviso.includes('demasiado largo')), false);
+  assert.ok(deMas.advertencias.some((aviso) => aviso.includes('no es un id entero')));
   const htmlGigante = renderizarPaneles(deMas.paneles, (valor) => String(valor));
   assert.ok(htmlGigante.length < 200_000, htmlGigante.length);
   assert.equal(htmlGigante.includes(gigante.slice(0, 200)), false);
+  assert.equal(htmlGigante.includes('Lo dejé en cero'), false);
+
+  const miscLargo = Array.from({ length: 55 }, () => '0');
+  miscLargo[38] = '2'.repeat(120);
+  miscLargo[49] = '1'.repeat(120);
+  const largo = decodificarAutomatico(partida({ misc: miscLargo }));
+  assert.equal(largo.ok, true, largo.error);
+  assert.equal(largo.datos.sonidoGalleta.nombre, 'desconocido');
+  assert.equal(largo.datos.fortunaDorada.texto, 'no es un sí/no');
+  assert.equal(largo.advertencias.some((aviso) => aviso.includes('demasiado largo')), false);
+
+  const miscTiempo = Array.from({ length: 55 }, () => '0');
+  miscTiempo[13] = '9'.repeat(120);
+  const tiempoLargo = decodificarAutomatico(partida({ misc: miscTiempo }));
+  assert.equal(tiempoLargo.ok, true, tiempoLargo.error);
+  assert.equal(tiempoLargo.datos.investigacion.fotogramas, 0);
+  assert.ok(tiempoLargo.advertencias.some((aviso) => aviso.includes('demasiado largo')));
+
+  const miscFuera = Array.from({ length: 55 }, () => '0');
+  miscFuera[12] = '99999';
+  const fuera = decodificarAutomatico(partida({ misc: miscFuera }));
+  assert.equal(fuera.ok, true, fuera.error);
+  assert.equal(fuera.datos.investigacion.nombre, 'Mejora desconocida #99999');
+  const detalleFuera = fuera.paneles.find((item) => item.id === 'extras').items.find((item) => item.etiqueta === 'Investigación').detalle;
+  assert.match(detalleFuera, /no está en el catálogo/);
+  assert.equal(detalleFuera.includes('del catálogo de mejoras'), false);
 
   const otro = decodificarAutomatico('GATITOS-SAVE con investigación 65 y un <script> que no es de esta partida');
   assert.equal(otro.ok, true);

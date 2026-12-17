@@ -602,4 +602,10 @@ test('una partida nombra la promesa, la bóveda y la etapa, y una vieja corre el
   const tarjeta = nombrada.paneles.find((item) => item.id === 'extras');
   assert.equal(tarjeta.items.find((item) => item.etiqueta === 'Investigación').texto, 'Pepitas de chocolate especializadas');
   assert.equal(tarjeta.items.find((item) => item.etiqueta === 'Espera para rellenar').texto.includes('min'), true);
+  assert.match(tarjeta.items.find((item) => item.etiqueta === 'Tiempo de investigación').detalle, /Bingo\/Centro de investigación/);
+  assert.match(tarjeta.items.find((item) => item.etiqueta === 'Fortuna de g/s').detalle, /el mínimo entre esa hora y las galletas que ya tenés/);
+  const htmlNombrada = renderizarPaneles(nombrada.paneles, (valor) => String(valor));
+  assert.equal(htmlNombrada.includes('centro de bingo'), false);
+  assert.equal(htmlNombrada.includes('doble de la banca'), true);
+  assert.equal(htmlNombrada.includes('<script'), false);
 });

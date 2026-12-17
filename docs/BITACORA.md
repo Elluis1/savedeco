@@ -2,6 +2,20 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-17 — Revisión del PR 14
+
+Revisión independiente de la investigación, el sonido y los regalos. `node --test` sigue en verde (113) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. Los campos 12, 13, 38, 44, 45, 49, 50, 53 y 54 están en `WriteSave` del `main.js` 2.058, y los cinco sonidos salen de `loc/ES.js`. El texto del save sale escapado.
+
+En la misma rama corregí tres cosas chicas que no coincidían con el fuente:
+
+- La fortuna de g/s. El aviso dice que el tope es el doble de la banca, y `Game.Earn` pone `Math.min(Game.cookiesPs * 60 * 60, Game.cookies)`. El panel y el formato ahora dicen las dos cosas.
+- El tiempo de investigación nombraba un «centro de bingo». En la loc el edificio es Bingo/Centro de investigación.
+- Un id de investigación, un sonido o una fortuna de más de 100 caracteres disparaba «Lo dejé en cero», y la pantalla los muestra como desconocidos. Esos índices salieron de la lista que de verdad se anula. Un id fuera del catálogo ya no dice que es del catálogo.
+
+PR: https://github.com/Elluis1/savedeco/pull/14
+
+Próximos pasos: los mismos de la entrada de abajo.
+
 ## 2026-12-17 — Savedeco
 
 Mostré lo que el formato de Cookie Clicker ya nombraba y el lector no: la investigación, el sonido de la galleta dorada, el arranque del terrón, la espera para rellenarlo, las dos fortunas y las galletas regaladas y recibidas. Kittens y Terraria ya tenían lector.
