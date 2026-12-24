@@ -120,6 +120,14 @@ async function leerRango(file, desde, hasta) {
   return new Uint8Array(buffer);
 }
 
+async function rangoPedido(file, bytes, rango) {
+  if (!rango || !(rango.hasta > rango.desde)) return null;
+  if (rango.desde >= 0 && rango.hasta <= bytes.length) {
+    return bytes.subarray(rango.desde, rango.hasta);
+  }
+  return leerRango(file, rango.desde, rango.hasta);
+}
+
 async function mostrarBinario(entrada) {
   try {
     mostrar(await decodificarBinario(entrada));
@@ -162,11 +170,16 @@ async function leerMundo(file, muestra) {
       pie = await leerRango(file, plan.pie.desde, plan.pie.hasta);
     }
   }
+  const rangos = {};
+  if (plan.rangos?.cofres) rangos.cofres = await rangoPedido(file, bytes, plan.rangos.cofres);
+  if (plan.rangos?.bestiario) rangos.bestiario = await rangoPedido(file, bytes, plan.rangos.bestiario);
   await mostrarBinario({
     nombre: file.name,
     bytes,
     tamano: file.size,
     pie,
+    rangos,
+    omitidos: plan.omitidos,
   });
 }
 

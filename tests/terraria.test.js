@@ -15,7 +15,7 @@ function mundoDe(opciones) {
   const armado = escribirMundo(opciones);
   return decodificarBinario({
     nombre: opciones?.magic === 'xindong' ? 'china.wld' : 'isla.wld',
-    bytes: armado.archivo.subarray(0, armado.hasta),
+    bytes: armado.archivo,
     tamano: armado.archivo.length,
     pie: armado.pie,
   });
@@ -149,6 +149,8 @@ test('un .wld 279 cae en el puntero y no lee bloques', async () => {
   assert.equal(resultado.datos.manifest, null);
   assert.equal(resultado.datos.pie.coincide, true);
   assert.equal(resultado.datos.secciones[1].bytes, 0);
+  assert.equal(resultado.datos.cofres.length, 0);
+  assert.equal(resultado.datos.bestiario.muertes.length, 0);
   assert.match(resultado.version, /1\.4\.4\.9/);
 
   const html = renderizarPaneles(resultado.paneles, (n) => String(n));
@@ -164,6 +166,63 @@ test('un .wld 279 cae en el puntero y no lee bloques', async () => {
   assert.match(archivo.contenido, /Isla/);
   assert.match(archivo.nombre, /Isla/);
   assert.equal(archivo.contenido.includes('<script'), false);
+});
+
+test('un mundo con cofres y bestiario muestra el contenido y el nombre interno', async () => {
+  const resultado = await mundoDe({
+    nombre: 'Isla',
+    cofres: [
+      {
+        x: 100,
+        y: 200,
+        nombre: 'Menas',
+        items: [{ ranura: 0, id: 11, cantidad: 50, prefijo: 0 }, { ranura: 3, id: 1, cantidad: 1, prefijo: 4 }],
+      },
+      { x: 8, y: 9, nombre: '', items: [] },
+    ],
+    bestiario: {
+      muertes: [{ nombre: 'BlueSlime', cantidad: 12 }],
+      vistos: ['BlueSlime', 'Guide'],
+      hablados: ['Guide'],
+    },
+  });
+  assert.equal(resultado.ok, true, resultado.error || resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.cofres.length, 2);
+  assert.equal(resultado.datos.cofres[0].nombre, 'Menas');
+  assert.equal(resultado.datos.cofres[0].x, 100);
+  assert.equal(resultado.datos.cofres[0].items[0].id, 11);
+  assert.equal(resultado.datos.cofres[0].items[0].cantidad, 50);
+  assert.equal(resultado.datos.cofres[0].items[1].ranura, 3);
+  assert.equal(resultado.datos.cofres[0].items[1].prefijo, 4);
+  assert.equal(resultado.datos.cofres[1].items.length, 0);
+  assert.equal(resultado.datos.bestiario.muertes[0].nombre, 'BlueSlime');
+  assert.equal(resultado.datos.bestiario.muertes[0].cantidad, 12);
+  assert.deepEqual(resultado.datos.bestiario.vistos, ['BlueSlime', 'Guide']);
+  assert.deepEqual(resultado.datos.bestiario.hablados, ['Guide']);
+
+  const html = renderizarPaneles(resultado.paneles, (n) => String(n));
+  assert.match(html, /Menas/);
+  assert.match(html, /ítem 11/);
+  assert.match(html, /BlueSlime/);
+  assert.match(html, /Guide/);
+  assert.equal(html.includes('Blue Slime'), false);
+
+  const archivo = armarArchivo(resultado, 'json', { ahora: new Date('2026-12-24T00:00:00Z') });
+  assert.match(archivo.contenido, /BlueSlime/);
+  assert.match(archivo.contenido, /Menas/);
+});
+
+test('un mundo 315 lee las ranuras por cofre, no el Int16 compartido', async () => {
+  const resultado = await mundoDe({
+    release: 315,
+    manifest: 'fin',
+    cofres: [{ x: 1, y: 2, nombre: 'Viaje', ranuras: 40, items: [{ ranura: 1, id: 22, cantidad: 3, prefijo: 1 }] }],
+  });
+  assert.equal(resultado.ok, true, resultado.error || resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.cabeceraOk, true, resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.cofres[0].ranuras, 40);
+  assert.equal(resultado.datos.cofres[0].items[0].id, 22);
+  assert.equal(resultado.datos.cofres[0].items[0].ranura, 1);
 });
 
 test('un mundo 315 trae manifest y el 329 trae NoSpiders', async () => {
@@ -241,10 +300,20 @@ test('xindong se lee como mundo y un 1.2 no se abre', async () => {
   assert.match(resultado.error, /anterior a la 1\.4/);
 });
 
-test('el plan de un mundo grande pide la cabecera y un pedazo del pie', () => {
-  const punteros = Array.from({ length: 11 }, () => 5000);
-  punteros[0] = 72;
-  punteros[10] = 70_000_000;
+test('el plan de un mundo grande pide la cabecera, los cofres, el bestiario y un pedazo del pie', () => {
+  const punteros = [
+    72,
+    5000,
+    60_000_000,
+    60_010_000,
+    60_011_000,
+    60_012_000,
+    60_013_000,
+    60_014_000,
+    60_020_000,
+    60_021_000,
+    70_000_000,
+  ];
   const e = new Uint8Array(80);
   const vista = new DataView(e.buffer);
   vista.setInt32(0, 279, true);
@@ -257,6 +326,11 @@ test('el plan de un mundo grande pide la cabecera y un pedazo del pie', () => {
   assert.equal(plan.hasta, 5000);
   assert.equal(plan.pie.desde, 70_000_000);
   assert.equal(plan.pie.hasta - plan.pie.desde, 4096);
+  assert.equal(plan.rangos.cofres.desde, 60_000_000);
+  assert.equal(plan.rangos.cofres.hasta, 60_010_000);
+  assert.equal(plan.rangos.bestiario.desde, 60_020_000);
+  assert.equal(plan.rangos.bestiario.hasta, 60_021_000);
+  assert.equal(plan.hasta < plan.rangos.cofres.desde, true);
 
   const enorme = new Uint8Array(e);
   new DataView(enorme.buffer).setInt32(30, 2_000_000_000, true);

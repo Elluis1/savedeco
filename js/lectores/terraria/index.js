@@ -82,7 +82,7 @@ export async function decodificarBinario(entrada) {
 
   try {
     if (clase.ext === 'wld' || pareceMundo(bytes)) {
-      return envolver(leerMundo(bytes, tamano, entrada?.pie), extra);
+      return envolver(leerMundo(bytes, tamano, entrada?.pie, entrada?.rangos, entrada?.omitidos), extra);
     }
     if (clase.ext === 'plr' || (clase.bak && clase.ext === '')) {
       const abierto = await descifrarPlr(bytes);
@@ -106,6 +106,8 @@ export const lector = {
     { id: 'lugar', titulo: 'Dónde aparece', tipo: 'tabla' },
     { id: 'hitos', titulo: 'Hitos', tipo: 'tarjetas' },
     { id: 'jefes', titulo: 'Jefes y eventos', tipo: 'tabla' },
+    { id: 'cofres', titulo: 'Cofres', tipo: 'tabla' },
+    { id: 'bestiario', titulo: 'Bestiario', tipo: 'tabla' },
     { id: 'secciones', titulo: 'Secciones', tipo: 'tabla' },
   ],
   detectar,

@@ -67,10 +67,15 @@ test('vacío, truncado, corrupto y de otro juego no tiran', async () => {
 
 test('un nombre con HTML sale escapado', async () => {
   const nombre = '<script>alert(1)</script>';
-  const armado = escribirMundo({ nombre, semilla: '<img src=x onerror=alert(1)>' });
+  const armado = escribirMundo({
+    nombre,
+    semilla: '<img src=x onerror=alert(1)>',
+    cofres: [{ x: 1, y: 2, nombre: '<svg onload=alert(1)>', items: [] }],
+    bestiario: { muertes: [{ nombre: '<b>NPC</b>', cantidad: 1 }], vistos: [], hablados: [] },
+  });
   const resultado = await decodificarBinario({
     nombre: 'trampa.wld',
-    bytes: armado.archivo.subarray(0, armado.hasta),
+    bytes: armado.archivo,
     tamano: armado.archivo.length,
     pie: armado.pie,
   });
@@ -79,8 +84,12 @@ test('un nombre con HTML sale escapado', async () => {
   const html = renderizarPaneles(resultado.paneles, (n) => String(n));
   assert.equal(html.includes('<script>'), false);
   assert.equal(html.includes('<img'), false);
+  assert.equal(html.includes('<svg'), false);
+  assert.equal(html.includes('<b>'), false);
   assert.ok(html.includes('&lt;script&gt;'));
   assert.ok(html.includes('&lt;img'));
+  assert.ok(html.includes('&lt;svg'));
+  assert.ok(html.includes('&lt;b&gt;'));
 
   const plano = escribirPersonaje({
     nombre,
@@ -181,13 +190,135 @@ test('un .bak de mundo se anuncia como copia y un .plr de 1.2 no se abre', async
   const armado = escribirMundo({ nombre: 'Copia' });
   const resultado = await decodificarBinario({
     nombre: 'Copia.wld.bak',
-    bytes: armado.archivo.subarray(0, armado.hasta),
+    bytes: armado.archivo,
     tamano: armado.archivo.length,
     pie: armado.pie,
   });
   assert.equal(resultado.ok, true, resultado.error);
   assert.equal(resultado.datos.nombre, 'Copia');
   assert.ok(resultado.advertencias.some((aviso) => aviso.includes('.bak')));
+});
+
+test('cofres y bestiario vacíos, truncados, gigantes o de otro juego no tiran', async () => {
+  const vacio = escribirMundo({ nombre: 'Nada' });
+  const leidoVacio = await decodificarBinario({
+    nombre: 'nada.wld',
+    bytes: vacio.archivo,
+    tamano: vacio.archivo.length,
+    pie: vacio.pie,
+  });
+  assert.equal(leidoVacio.ok, true, leidoVacio.error);
+  assert.equal(leidoVacio.datos.cofres.length, 0);
+  assert.equal(leidoVacio.datos.bestiario.vistos.length, 0);
+
+  const cortado = escribirMundo({
+    nombre: 'Corte',
+    cofresCrudos: Uint8Array.of(2, 0),
+  });
+  const leidoCorte = await decodificarBinario({
+    nombre: 'corte.wld',
+    bytes: cortado.archivo,
+    tamano: cortado.archivo.length,
+    pie: cortado.pie,
+  });
+  assert.equal(leidoCorte.ok, true, leidoCorte.error);
+  assert.equal(leidoCorte.datos.nombre, 'Corte');
+  assert.equal(leidoCorte.datos.cofres, null);
+  assert.ok(leidoCorte.advertencias.some((aviso) => aviso.includes('cofres')));
+
+  const gigante = new Uint8Array(4);
+  new DataView(gigante.buffer).setInt16(0, 8001, true);
+  new DataView(gigante.buffer).setInt16(2, 40, true);
+  const muchos = escribirMundo({ nombre: 'Muchos', cofresCrudos: gigante });
+  const leidoMuchos = await decodificarBinario({
+    nombre: 'muchos.wld',
+    bytes: muchos.archivo,
+    tamano: muchos.archivo.length,
+    pie: muchos.pie,
+  });
+  assert.equal(leidoMuchos.ok, true, leidoMuchos.error);
+  assert.equal(leidoMuchos.datos.cofres, null);
+  assert.ok(leidoMuchos.advertencias.some((aviso) => aviso.includes('8000') || aviso.includes('cofres')));
+
+  const ranuras = new Uint8Array(4);
+  new DataView(ranuras.buffer).setInt16(0, 1, true);
+  new DataView(ranuras.buffer).setInt16(2, 500, true);
+  const huecos = escribirMundo({ nombre: 'Huecos', cofresCrudos: ranuras });
+  const leidoHuecos = await decodificarBinario({
+    nombre: 'huecos.wld',
+    bytes: huecos.archivo,
+    tamano: huecos.archivo.length,
+    pie: huecos.pie,
+  });
+  assert.equal(leidoHuecos.ok, true, leidoHuecos.error);
+  assert.equal(leidoHuecos.datos.cofres, null);
+  assert.ok(leidoHuecos.advertencias.some((aviso) => aviso.includes('ranuras')));
+
+  const bestia = new Uint8Array(4);
+  new DataView(bestia.buffer).setInt32(0, 50_000, true);
+  const libro = escribirMundo({ nombre: 'Libro', bestiarioCrudo: bestia });
+  const leidoLibro = await decodificarBinario({
+    nombre: 'libro.wld',
+    bytes: libro.archivo,
+    tamano: libro.archivo.length,
+    pie: libro.pie,
+  });
+  assert.equal(leidoLibro.ok, true, leidoLibro.error);
+  assert.equal(leidoLibro.datos.bestiario, null);
+  assert.ok(leidoLibro.advertencias.some((aviso) => aviso.includes('bestiario')));
+
+  const cookie = decodificarAutomatico(fixtureCookie);
+  assert.equal(cookie.juego, 'cookie-clicker');
+  const comoMundo = await decodificarBinario({
+    nombre: 'export.wld',
+    bytes: new TextEncoder().encode(fixtureCookie.slice(0, 80)),
+    tamano: 80,
+  });
+  exigir(comoMundo);
+
+  const pila = escribirMundo({
+    nombre: 'Pila',
+    cofres: [{ x: 3, y: 4, nombre: 'Rara', items: [{ ranura: 0, id: 9, cantidad: -2, prefijo: 1 }] }],
+  });
+  const leidoPila = await decodificarBinario({
+    nombre: 'pila.wld',
+    bytes: pila.archivo,
+    tamano: pila.archivo.length,
+    pie: pila.pie,
+  });
+  assert.equal(leidoPila.ok, true, leidoPila.error || leidoPila.advertencias.join(' | '));
+  assert.equal(leidoPila.datos.cofres[0].items[0].cantidad, -2);
+  assert.equal(leidoPila.datos.cofres[0].items[0].id, 9);
+  assert.ok(leidoPila.advertencias.some((aviso) => aviso.includes('negativa')));
+});
+
+test('una sección de cofres enorme no se pide, y el mundo igual abre', () => {
+  const punteros = [
+    72,
+    5000,
+    6000,
+    6000 + 9_000_000,
+    9_007_000,
+    9_008_000,
+    9_009_000,
+    9_009_500,
+    9_010_000,
+    9_011_000,
+    9_012_000,
+  ];
+  const e = new Uint8Array(80);
+  const vista = new DataView(e.buffer);
+  vista.setInt32(0, 279, true);
+  e.set(new TextEncoder().encode('relogic'), 4);
+  e[11] = 2;
+  vista.setInt16(24, 11, true);
+  punteros.forEach((puntero, indice) => vista.setInt32(26 + indice * 4, puntero, true));
+  const plan = planArchivo('gordo.wld', 10_000_000, e);
+  assert.equal(plan.modo, 'mundo');
+  assert.equal(plan.hasta, 5000);
+  assert.equal(plan.rangos.cofres, undefined);
+  assert.ok(plan.omitidos.includes('cofres'));
+  assert.equal(plan.rangos.bestiario.desde, 9_010_000);
 
   const viejo = escribirPersonaje({ release: 102, nombre: 'Uno' });
   const leido = leerPersonaje(viejo);

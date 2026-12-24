@@ -1,6 +1,8 @@
 // Paneles del personaje y del mundo. El texto del save pasa por el núcleo, que lo escapa.
 // Los ítems son ids: no hay un catálogo con licencia para los nombres.
 
+import { filasBestiario } from './secciones.js';
+
 const DIFICULTAD = ['clásico', 'mediumcore', 'hardcore', 'viaje'];
 const MODO = ['normal', 'experto', 'maestro', 'viaje'];
 const EQUIPO_PVP = { 1: 'rojo', 2: 'azul', 3: 'verde', 4: 'amarillo', 5: 'rosa' };
@@ -107,7 +109,8 @@ const NOTAS = [
   'Savedeco lee Terraria en el navegador y no modifica el archivo.',
   'Los ítems, prefijos y buffs van como número. No hay un catálogo de nombres con licencia para copiarlo.',
   'Del mundo no se leen los bloques. El tamaño de esa sección sale del puntero.',
-  'Cofres, carteles, bestiario y casas se informan por el tamaño de la sección. El contenido no se abre en esta versión.',
+  'Los cofres y el bestiario se leen. Carteles, NPCs, casas y poderes de viaje se informan por el tamaño de la sección.',
+  'El bestiario muestra el nombre interno del NPC, el mismo que escribe el archivo. No se traduce.',
   'Un release anterior a la 1.4 (225) se reconoce y no se abre. Uno mayor que 318 se lee con las reglas conocidas y se avisa.',
   'La vagoneta suprema se muestra como el byte del archivo: el significado no está confirmado.',
   'Los toggles del constructor se saltean al leer y no se muestran: el orden no está contrastado con un .plr real.',
@@ -177,6 +180,15 @@ function textoFecha(bin) {
   } catch {
     return 'desconocida';
   }
+}
+
+function textoCofre(cofre) {
+  if (!cofre?.items?.length) return 'vacío';
+  return cofre.items.map((item) => {
+    let salida = `ítem ${item.id} × ${item.cantidad}`;
+    if (item.prefijo) salida += `, prefijo ${item.prefijo}`;
+    return salida;
+  }).join('; ');
 }
 
 function textoPieza(item) {
@@ -471,7 +483,7 @@ function panelesMundo(datos) {
     tipo: 'tabla',
     titulo: 'Secciones',
     nota: bloques
-      ? `Los bloques ocupan ${textoBytes(bloques.bytes)} y no los leímos. El resto tampoco se abre: alcanza con el tamaño.`
+      ? `Los bloques ocupan ${textoBytes(bloques.bytes)} y no los leímos. Cofres y bestiario sí se abren, si la sección entra.`
       : 'Tamaño de cada puntero. Los bloques no se leen.',
     columnas: [
       { id: 'nombre', etiqueta: 'Sección' },
@@ -521,7 +533,56 @@ function panelesMundo(datos) {
   if (datos.partyOfDoom != null) {
     semillas.filas.push({ nombre: texto('PartyOfDoom'), valor: texto(siNo(datos.partyOfDoom)) });
   }
-  return [resumen, jefes, pueblo, semillas, secciones];
+
+  const cofresLeidos = Array.isArray(datos.cofres) ? datos.cofres : [];
+  const cofresMuestra = cofresLeidos.slice(0, MAX_PANTALLA);
+  const cofres = {
+    id: 'cofres',
+    tipo: 'tabla',
+    titulo: 'Cofres',
+    nota: datos.cofres == null
+      ? 'No se abrió la sección de cofres. El tamaño sigue en el otro panel.'
+      : cofresLeidos.length > cofresMuestra.length
+        ? `Hay ${cofresLeidos.length} cofres. En pantalla van ${cofresMuestra.length}. Los ítems van como número.`
+        : 'Posición en tiles, nombre del cofre e ítems como número. Un cofre vacío también entra.',
+    columnas: [
+      { id: 'nombre', etiqueta: 'Nombre' },
+      { id: 'posicion', etiqueta: 'Dónde' },
+      { id: 'contenido', etiqueta: 'Qué hay' },
+    ],
+    filas: cofresMuestra.map((cofre) => ({
+      nombre: texto(cofre.nombre || 'sin nombre'),
+      posicion: texto(`${cofre.x}, ${cofre.y}`),
+      contenido: texto(textoCofre(cofre)),
+    })),
+  };
+
+  const bestiarioFilas = filasBestiario(datos.bestiario);
+  const bestiarioMuestra = bestiarioFilas.slice(0, MAX_PANTALLA);
+  const bestiario = {
+    id: 'bestiario',
+    tipo: 'tabla',
+    titulo: 'Bestiario',
+    nota: datos.bestiario == null
+      ? 'No se abrió la sección del bestiario. El tamaño sigue en el otro panel.'
+      : bestiarioFilas.length > bestiarioMuestra.length
+        ? `Hay ${bestiarioFilas.length} entradas. En pantalla van ${bestiarioMuestra.length}. El nombre es el interno del archivo.`
+        : 'Nombre interno del NPC, muertes, si se vio y si se habló. No se traduce.',
+    columnas: [
+      { id: 'nombre', etiqueta: 'NPC' },
+      { id: 'muertes', etiqueta: 'Muertes' },
+      { id: 'visto', etiqueta: 'Visto' },
+      { id: 'hablado', etiqueta: 'Hablado' },
+    ],
+    filas: bestiarioMuestra.map((fila) => ({
+      nombre: texto(fila.nombre || 'sin nombre'),
+      muertes: { numero: fila.muertes },
+      visto: texto(siNo(fila.visto)),
+      hablado: texto(siNo(fila.hablado)),
+    })),
+  };
+
+  return [resumen, jefes, pueblo, semillas, cofres, bestiario, secciones];
 }
 
 export function armarPaneles(datos) {
@@ -560,6 +621,50 @@ export function armarExportacion(datos) {
             campo('Hardmode', datos.duro == null ? '' : siNo(datos.duro), 'texto'),
             campo('Bytes de cabecera sin nombre', datos.desconocidos, 'entero'),
           ],
+        },
+        {
+          id: 'cofres',
+          titulo: 'Cofres',
+          nota: datos.cofres == null
+            ? 'La sección no se abrió.'
+            : (datos.cofres.length > MAX_EXPORT
+              ? `Hay ${datos.cofres.length}. En este archivo van ${MAX_EXPORT}.`
+              : 'Ítems como número. El nombre es el del cofre.'),
+          tabla: {
+            columnas: [
+              { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto' },
+              { id: 'x', etiqueta: 'X', tipo: 'entero' },
+              { id: 'y', etiqueta: 'Y', tipo: 'entero' },
+              { id: 'contenido', etiqueta: 'Qué hay', tipo: 'texto' },
+            ],
+            filas: (datos.cofres || []).slice(0, MAX_EXPORT).map((cofre) => ({
+              nombre: cofre.nombre || '',
+              x: cofre.x,
+              y: cofre.y,
+              contenido: textoCofre(cofre),
+            })),
+          },
+        },
+        {
+          id: 'bestiario',
+          titulo: 'Bestiario',
+          nota: datos.bestiario == null
+            ? 'La sección no se abrió.'
+            : 'Nombre interno del NPC.',
+          tabla: {
+            columnas: [
+              { id: 'nombre', etiqueta: 'NPC', tipo: 'texto' },
+              { id: 'muertes', etiqueta: 'Muertes', tipo: 'entero' },
+              { id: 'visto', etiqueta: 'Visto', tipo: 'texto' },
+              { id: 'hablado', etiqueta: 'Hablado', tipo: 'texto' },
+            ],
+            filas: filasBestiario(datos.bestiario).slice(0, MAX_EXPORT).map((fila) => ({
+              nombre: fila.nombre,
+              muertes: fila.muertes,
+              visto: siNo(fila.visto),
+              hablado: siNo(fila.hablado),
+            })),
+          },
         },
         {
           id: 'secciones',

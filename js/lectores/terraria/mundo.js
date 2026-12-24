@@ -5,6 +5,7 @@
 import { leerPrologoMundo } from './archivo.js';
 import { Cursor } from './cursor.js';
 import { MENSAJE_CORTO, MENSAJE_PUNTEROS } from './mensajes.js';
+import { leerBestiario, leerCofres } from './secciones.js';
 import { RELEASE_AVISO, versionVisible } from './versiones.js';
 
 const NOMBRES_SECCION = [
@@ -367,7 +368,15 @@ export function leerPie(pie, nombre, id) {
   return { coincide: true, motivo: '' };
 }
 
-export function leerMundo(bytes, tamano, pie) {
+function bytesDeSeccion(bytes, desde, hasta, extra) {
+  if (bytes instanceof Uint8Array && desde >= 0 && hasta >= desde && hasta <= bytes.length) {
+    return bytes.subarray(desde, hasta);
+  }
+  if (extra instanceof Uint8Array) return extra;
+  return null;
+}
+
+export function leerMundo(bytes, tamano, pie, rangos, omitidos) {
   const avisos = [];
   const prologo = leerPrologoMundo(bytes, tamano);
   if (prologo.error) return { ok: false, error: prologo.error, advertencias: [] };
@@ -418,6 +427,30 @@ export function leerMundo(bytes, tamano, pie) {
     if (!pieLeido.coincide) avisos.push(`El pie no cierra: ${pieLeido.motivo}. El archivo puede estar cortado.`);
   }
 
+  let cofres = null;
+  let bestiario = null;
+  if (Array.isArray(omitidos) && omitidos.includes('cofres')) {
+    avisos.push('La sección de cofres es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
+  }
+  if (Array.isArray(omitidos) && omitidos.includes('bestiario')) {
+    avisos.push('La sección del bestiario es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
+  }
+  if (prologo.punteros.length === 11) {
+    if (!(Array.isArray(omitidos) && omitidos.includes('cofres'))) {
+      const cofresBytes = bytesDeSeccion(bytes, prologo.punteros[2], prologo.punteros[3], rangos?.cofres);
+      const leidoCofres = leerCofres(cofresBytes, prologo.release);
+      avisos.push(...leidoCofres.avisos);
+      if (leidoCofres.ok) cofres = leidoCofres.cofres;
+    }
+
+    if (prologo.release >= 210 && !(Array.isArray(omitidos) && omitidos.includes('bestiario'))) {
+      const bestiarioBytes = bytesDeSeccion(bytes, prologo.punteros[8], prologo.punteros[9], rangos?.bestiario);
+      const leidoBestiario = leerBestiario(bestiarioBytes);
+      avisos.push(...leidoBestiario.avisos);
+      if (leidoBestiario.ok) bestiario = leidoBestiario.bestiario;
+    }
+  }
+
   return {
     ok: true,
     advertencias: avisos,
@@ -427,6 +460,8 @@ export function leerMundo(bytes, tamano, pie) {
       cabeceraOk: true,
       desconocidos,
       pie: pieLeido,
+      cofres,
+      bestiario,
     },
   };
 }
