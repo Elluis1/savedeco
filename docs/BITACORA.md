@@ -17,7 +17,7 @@ Qué quedó:
 
 `node --test` sigue en verde (117). La página pasó de 381 KB a 396 KB (113 KB gzip). El fixture de Elluis se decodifica en 0,85 ms. Un `.wld` sintético con 200 cofres, en 0,96 ms.
 
-PR: se abre contra `main` en este trabajo.
+PR: https://github.com/Elluis1/savedeco/pull/15
 
 Próximos pasos: un `.plr` y un `.wld` reales, si aparece uno con licencia. Los nombres de ítems. Carteles, NPCs del mundo y casas. Un 1.3 puede esperar. La próxima investigación de formato sigue siendo Trimps.
 
