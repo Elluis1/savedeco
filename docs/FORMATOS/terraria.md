@@ -17,6 +17,7 @@ Fuentes usadas el 2026-10-20:
 - [RijndaelManaged](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.rijndaelmanaged.padding) (padding PKCS7, modo CBC y bloque de 128 por defecto) y [AES-CBC en Web Crypto](https://www.w3.org/TR/WebCryptoAPI/#aes-cbc-operations).
 - [Kaitai del `.plr` para el release 234](https://gist.github.com/iconmaster5326/3c723eba0b0ebfc41f85f6b1cc00df91). Después del release lee 8 bytes de un saque (se come el magic) y dice "sin padding". Sirve para las cantidades de ranuras de esa versión. No para los offsets.
 - Wiki de cofres, historial de la 1.4.0.1: el tope de cofres colocados pasó de 1000 a 8000. [Chests, fandom](https://terraria.fandom.com/wiki/Chests). TEdit deja el mismo 8000 en `DefaultMaxChests` de [`WorldConfiguration.cs`](https://github.com/TEdit/Terraria-Map-Editor/blob/main/src/TEdit.Terraria/WorldConfiguration.cs).
+- Cofres y bestiario, mirados el 2026-12-24: `LoadChestData` en el mismo `World.FileV2.cs`, [`Bestiary.cs`](https://github.com/TEdit/Terraria-Map-Editor/blob/main/src/TEdit.Terraria/Bestiary.cs) de TEdit, las tablas de [TerraFirma](https://seancode.com/terrafirma/world.html) y [`read.rs` de terra-wld](https://docs.rs/terra-wld/latest/src/terra_wld/world/read.rs.html). El corte del release 294 (ranuras por cofre, Int32) está en TEdit y en terra-wld. El `versions.json` de ese día no le asigna un juego público al 294: la 1.4.4.9 es el 279 y la 1.4.5.0 es el 315.
 - El test `tests/terraria-cifrado.test.js` cifra y descifra un `.plr` mínimo con `globalThis.crypto.subtle`. No hay un save real con licencia libre en el repo.
 
 El número que viaja en el archivo no es `1.4.4.9`. Es un entero, el release. En el fuente es `Main.curRelease`. TEdit lo llama save version. Abajo, "release" es ese entero.
@@ -416,8 +417,8 @@ Mundo, sin tiles:
 | Jefes y eventos | Los bools de la cabecera, Deerclops incluido, y las semillas secretas | Cabecera |
 | Pueblo | NPCs rescatados, fiesta, faroles | Cabecera |
 | Secciones | El tamaño de cada puntero, para mostrar "los bloques ocupan N MB y no los leímos" | Unas decenas de bytes |
-| Cofres | Posición, nombre y contenido | Sección aparte, con tope |
-| Bestiario | Muertes y vistos, por nombre interno de NPC | Sección aparte |
+| Cofres | Posición, nombre y contenido. El ítem va como número | Sección aparte, con tope de 8000 |
+| Bestiario | Muertes, vistos y hablados, por nombre interno de NPC | Sección aparte, desde el release 210 |
 
 Carteles y tiles quedan afuera de la primera lectura. Un cartel es texto libre y puede ser largo. Los tiles son el archivo.
 
@@ -472,12 +473,32 @@ Pendiente: un catálogo chico, escrito a mano, de los ids que más se ven (miner
 
 ## Qué lee el lector, y qué queda
 
-El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, y como mucho 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems van como número.
+El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, la sección de cofres, la del bestiario y, como mucho, 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems van como número. El bestiario muestra el nombre interno.
+
+## Cofres (sección 2)
+
+Revisado el 2026-12-24. El índice 2 de un mundo con 11 punteros. TerraFirma lo llama sección 3 porque cuenta desde 1.
+
+Antes del release 294: Int16 con la cantidad de cofres, Int16 con las ranuras de cada uno (el juego usa 40, `Chest.LegacyMaxItems` en TEdit). Desde el 294 no hay Int16 compartido: cada cofre trae un Int32 con sus ranuras. TEdit y terra-wld cortan ahí. Un mundo público de 1.4.4.9 (release 279) usa el camino viejo. Uno de 1.4.5.0 (315) ya pasó el 294.
+
+Cada cofre: Int32 X, Int32 Y, string del nombre. Después, por cada ranura, Int16 de pila. Si la pila no es 0, Int32 de id y un byte de prefijo. TerraFirma y terra-wld leen el id cuando la pila no es cero, también si es negativa. TEdit solo lo hace si es mayor que cero. Seguimos a TerraFirma: un negativo trae id y prefijo, se muestra y se avisa.
+
+Tope: 8000 cofres, el de la wiki en 1.4 y el `DefaultMaxChests` de TEdit. Más de 200 ranuras en un cofre no se leen. Una sección de más de 8 MB no se pide.
+
+## Bestiario (sección 8)
+
+Desde el release 210. Tres listas, el mismo orden en TerraFirma, TEdit (`Bestiary.Load`) y terra-wld:
+
+1. Int32 de conteos. Por cada uno, string del NPC e Int32 de muertes.
+2. Int32 de vistos y un string por cada uno.
+3. Int32 de hablados y un string por cada uno.
+
+El string es el nombre interno (`BlueSlime`, `Guide`). No se traduce. Una lista de más de 4.000 entradas, o una sección de más de 2 MB, no se lee.
 
 Queda afuera, a propósito:
 
 - Un `.plr` o un `.wld` real de 1.4.4.9 y de 1.4.5. Los tests son sintéticos. El orden de secciones de la 1.4.5.8, en el TEdit de hoy, sigue siendo el de 11 punteros con los tiles en el índice 1.
 - Un 1.3, y todo lo anterior al release 225. Se reconoce y no se abre.
-- El contenido de cofres, carteles y bestiario. Se muestra el tamaño de la sección.
+- Carteles, NPCs del mundo, entidades, placas, casas y poderes de viaje. Se muestra el tamaño de la sección.
 - Los nombres de ítems, prefijos y buffs.
 - Los toggles del constructor, en un panel. Se saltean al leer para no desfasar lo que sigue, y no se muestran: el orden no está contrastado con un save.

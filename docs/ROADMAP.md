@@ -18,7 +18,7 @@ Qué se puede leer:
 
 - El `.plr` se descifra en el navegador con Web Crypto, AES-CBC de 128 bits y PKCS#7. La clave es `"h3y_gUyZ"` en UTF-16LE, y el IV es la misma clave. El test sintético ya lo hace con `crypto.subtle`.
 - Después del descifrado salen nombre, dificultad, tiempo, vida, maná, equipo, mochila, chanchito, caja fuerte, forja, vacío, spawns y los hitos que el personaje sí guarda.
-- El `.wld` no está cifrado. Con la tabla de punteros se lee la cabecera (nombre, semilla, tamaño, modo, jefes, NPCs rescatados) y se saltea la sección de tiles, que es la pesada.
+- El `.wld` no está cifrado. Con la tabla de punteros se lee la cabecera (nombre, semilla, tamaño, modo, jefes, NPCs rescatados), los cofres y el bestiario, y se saltea la sección de tiles, que es la pesada.
 
 Riesgos:
 
@@ -28,7 +28,7 @@ Riesgos:
 - Los nombres de ítems, buffs y prefijos son ids. No hay un catálogo con licencia compatible. La primera versión los muestra como número.
 - Un `.plr` de tModLoader se abre como vanilla y los ítems de mods quedan vacíos. El `.tplr` y el `.twld` son otro formato: se reconocen y se rechazan con un mensaje.
 
-Qué falta: un `.plr` y un `.wld` reales (esta corrida sigue sin un save con licencia libre; los tests son sintéticos). Los nombres de ítems. Leer un 1.3 con las mismas compuertas. El contenido de cofres y del bestiario. Los tiles no se parsean.
+Qué falta: un `.plr` y un `.wld` reales (esta corrida sigue sin un save con licencia libre; los tests son sintéticos). Los nombres de ítems. Leer un 1.3 con las mismas compuertas. Carteles, NPCs del mundo y casas. Los tiles no se parsean.
 
 ### Kittens Game
 

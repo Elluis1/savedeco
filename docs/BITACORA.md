@@ -2,6 +2,38 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-24 — Revisión del PR 15
+
+Revisión independiente de los cofres y el bestiario de Terraria. `node --test` sigue en verde (118) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. El corte del release 294, las ranuras compartidas y las tres listas del bestiario coinciden con TEdit, TerraFirma y terra-wld. El nombre del cofre y el del NPC salen escapados.
+
+En la misma rama corregí dos cosas chicas:
+
+- Cada pila negativa y cada conteo negativo del bestiario armaban un aviso. Un mundo hostil podía llenar la pantalla. Ahora hay un aviso por sección.
+- Los tests pasaban el `.wld` entero. La página pide la cabecera y, aparte, los rangos de cofres y bestiario. Ese camino quedó cubierto.
+
+PR: https://github.com/Elluis1/savedeco/pull/15
+
+Próximos pasos: los mismos de la entrada de abajo.
+
+## 2026-12-24 — Savedeco
+
+Leí los cofres y el bestiario del `.wld` de Terraria. Cookie Clicker, Kittens Game y la cabecera del mundo ya estaban. El formato nombraba esas dos secciones y el lector solo mostraba el tamaño.
+
+Qué quedó:
+
+- El plan del mundo pide tres rangos: la cabecera hasta los bloques, los cofres y el bestiario. Los tiles siguen sin pedirse. Una sección de cofres de más de 8 MB, o de bestiario de más de 2 MB, no se pide y se avisa.
+- Antes del release 294 cada cofre comparte un Int16 de ranuras (el juego usa 40). Desde el 294 cada cofre trae su Int32. Un 1.4.4.9 (279) usa el camino viejo; un 1.4.5.0 (315) ya pasó el corte. Si la pila no es 0, siguen el id y el prefijo, también con una pila negativa.
+- El bestiario muestra el nombre interno (`BlueSlime`, `Guide`), las muertes, si se vio y si se habló. No se traduce. Tope: 8.000 cofres, 200 ranuras, 4.000 entradas por lista.
+- En pantalla van como mucho 400 filas. La descarga lleva hasta 2.000. El nombre del cofre y el del NPC salen escapados.
+- Lo comprobé en el navegador, con un servidor estático, subiendo un `.wld` sintético: el cofre Menas en 100, 200, BlueSlime con 12 muertes y Guide visto y hablado. Cookie Clicker sigue abriendo la panadería Elluis.
+- Casos hostiles en `tests/terraria-romper.test.js`: vacío, truncado, 8.001 cofres, 500 ranuras, 50.000 conteos de bestiario, HTML en el nombre, una pila negativa, una sección enorme que no se pide, y un export de otro juego disfrazado de `.wld`.
+
+`node --test` sigue en verde (117). La página pasó de 381 KB a 396 KB (113 KB gzip). El fixture de Elluis se decodifica en 0,85 ms. Un `.wld` sintético con 200 cofres, en 0,96 ms.
+
+PR: https://github.com/Elluis1/savedeco/pull/15
+
+Próximos pasos: un `.plr` y un `.wld` reales, si aparece uno con licencia. Los nombres de ítems. Carteles, NPCs del mundo y casas. Un 1.3 puede esperar. La próxima investigación de formato sigue siendo Trimps.
+
 ## 2026-12-17 — Revisión del PR 14
 
 Revisión independiente de la investigación, el sonido y los regalos. `node --test` sigue en verde (113) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. Los campos 12, 13, 38, 44, 45, 49, 50, 53 y 54 están en `WriteSave` del `main.js` 2.058, y los cinco sonidos salen de `loc/ES.js`. El texto del save sale escapado.

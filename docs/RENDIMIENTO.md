@@ -196,3 +196,28 @@ El peso cambió por `formato.js` y los cinco nombres de `especiales.js`. El cat�
 En el desglose, abrir el código del fixture son 0,08 ms y el botón entero 0,39 ms. En el de 400 KB, abrirlo son 4,9 ms de los 7,5. En la basura de 2 MB, 16 ms de los 26. El panel nuevo no es ese costo: son 2 624 B de HTML y 0,06 ms. Los once paneles juntos pesan 78 320 B y se arman en 1,2 ms.
 
 El primer pintado dio 40 ms de mediana (84, 40, 32, 40 y 44). Con el CPU a 4×, el frame de Elluis quedó en 149 ms y 2 178 nodos (antes, 111 ms y 2 137). Importar los lectores en un proceso nuevo tarda unos 13 ms (antes, unos 10). La partida de Elluis sigue sin avisos.
+
+## 2026-12-24 — cofres y bestiario de Terraria
+
+Misma clase de máquina (Linux 6.12.120+, Node v22.24.0, Chrome headless, 4 núcleos, 16 GB). No toqué el reuso del base64 ni los lectores de Cookie Clicker y Kittens. El `.wld` ahora pide, además de la cabecera y el pie, el rango de cofres y el del bestiario. Los bloques siguen sin pedirse.
+
+El peso cambió por `secciones.js` y los dos paneles nuevos.
+
+| | 17 dic | 24 dic |
+| --- | ---: | ---: |
+| Total | 380 949 B | 395 758 B |
+| Gzip | 109 283 B | 112 900 B |
+| JS | 369 603 B | 384 412 B |
+| HTML | 2 525 B | 2 525 B |
+
+`secciones.js` pesa 6 785 B (1 866 B gzip). `paneles.js` de Terraria pasó a 26 481 B. `app.js` pasó a 8 685 B, por los rangos extra.
+
+| Caso de Cookie Clicker | 17 dic | 24 dic |
+| --- | ---: | ---: |
+| Fixture de Elluis | 0,83 ms | 0,85 ms |
+| Sintético, 400 KB de plano, escapado | 7,5 ms | 7,8 ms |
+| Basura de 2 MB, rechazada | 26,1 ms | 26,4 ms |
+
+La decodificación de un export de texto no se movió de forma notable. Un `.wld` sintético de 21 KB, con 200 cofres y 80 entradas de bestiario, se abre en 0,96 ms. Un mundo de 80 MB no se pide entero: el plan lee la cabecera, los cofres, el bestiario y, como mucho, 4 KB del pie.
+
+El primer pintado dio 60 ms de mediana (112, 60, 64, 48 y 52). Con el CPU a 4×, el frame de Elluis quedó en 165 ms y 2 178 nodos. Importar los lectores en un proceso nuevo tarda unos 13 ms.

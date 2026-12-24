@@ -1,5 +1,5 @@
-// Qué bytes hay que pedir. Un .wld se lee por rangos: la cabecera y, si entra,
-// un pedazo del pie. Los bloques no se piden.
+// Qué bytes hay que pedir. Un .wld se lee por rangos: la cabecera, los cofres,
+// el bestiario y, si entra, un pedazo del pie. Los bloques no se piden.
 
 import { Cursor } from './cursor.js';
 import {
@@ -16,12 +16,24 @@ import {
   mensajeViejo,
 } from './mensajes.js';
 import { TOPE_PLR } from './cifrado.js';
+import { TOPE_BESTIARIO, TOPE_COFRES } from './secciones.js';
 import { RELEASE_MAX, RELEASE_MINIMO, esReleasePlausible } from './versiones.js';
 
 export const MUESTRA = 4096;
 export const TOPE_CABECERA = 1024 * 1024;
 export const TOPE_PIE = 4096;
 export const TOPE_SECCIONES = 64;
+
+function rangoDe(punteros, indice, peso, tope) {
+  if (!Array.isArray(punteros) || indice < 0 || indice >= punteros.length) return null;
+  const desde = punteros[indice];
+  const hasta = indice + 1 < punteros.length ? punteros[indice + 1] : peso;
+  if (!Number.isInteger(desde) || !Number.isInteger(hasta)) return null;
+  if (desde < 0 || hasta < desde || hasta > peso) return null;
+  const bytes = hasta - desde;
+  if (bytes > tope) return { omitido: true, desde, hasta, bytes };
+  return { desde, hasta, bytes };
+}
 
 export function clasificar(nombre) {
   const base = String(nombre || '').split(/[/\\]/).pop() || '';
@@ -126,9 +138,24 @@ export function planDesdeMuestra(nombre, tamano, muestra) {
   const tiles = prologo.punteros[1];
   if (tiles > TOPE_CABECERA) return { modo: 'error', error: MENSAJE_CABECERA_GRANDE };
   let pie = null;
+  const rangos = {};
+  const omitidos = [];
   if (prologo.punteros.length >= 11) {
     const desde = prologo.punteros[10];
     if (desde < peso) pie = { desde, hasta: Math.min(peso, desde + TOPE_PIE) };
+    const cofres = rangoDe(prologo.punteros, 2, peso, TOPE_COFRES);
+    const bestiario = rangoDe(prologo.punteros, 8, peso, TOPE_BESTIARIO);
+    if (cofres?.omitido) omitidos.push('cofres');
+    else if (cofres) rangos.cofres = cofres;
+    if (bestiario?.omitido) omitidos.push('bestiario');
+    else if (bestiario) rangos.bestiario = bestiario;
   }
-  return { modo: 'mundo', hasta: tiles, pie, secciones: prologo.punteros.length };
+  return {
+    modo: 'mundo',
+    hasta: tiles,
+    pie,
+    rangos,
+    omitidos,
+    secciones: prologo.punteros.length,
+  };
 }

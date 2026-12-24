@@ -413,9 +413,90 @@ export function escribirMundo(opciones = {}) {
 
   const header = cuerpo.bytes();
   const inicio = 72;
-  const fin = inicio + header.length;
-  const punteros = Array.from({ length: 11 }, () => fin);
+
+  const cofresEsc = new Escritor();
+  if (opciones.cofresCrudos) {
+    cofresEsc.crudos(opciones.cofresCrudos);
+  } else {
+    const cofres = opciones.cofres || [];
+    cofresEsc.i16(opciones.cantidadCofres ?? cofres.length);
+    const ranurasViejas = opciones.ranuras ?? 40;
+    if (release < 294) cofresEsc.i16(ranurasViejas);
+    for (const cofre of cofres) {
+      cofresEsc.i32(cofre.x ?? 0);
+      cofresEsc.i32(cofre.y ?? 0);
+      cofresEsc.texto(cofre.nombre ?? '');
+      const ranuras = release >= 294 ? (cofre.ranuras ?? 40) : ranurasViejas;
+      if (release >= 294) cofresEsc.i32(ranuras);
+      const items = cofre.items || [];
+      for (let slot = 0; slot < ranuras; slot += 1) {
+        const item = items.find((fila, indice) => (fila.ranura ?? indice) === slot);
+        if (item && item.cantidad) {
+          cofresEsc.i16(item.cantidad);
+          cofresEsc.i32(item.id ?? 0);
+          cofresEsc.u8(item.prefijo ?? 0);
+        } else {
+          cofresEsc.i16(0);
+        }
+      }
+    }
+  }
+
+  const restoEsc = new Escritor();
+  restoEsc.i16(0); // carteles
+  if (release >= 268) restoEsc.i32(0);
+  restoEsc.bool(false); // NPCs
+  if (release >= 140) restoEsc.bool(false); // bichos
+  restoEsc.i32(0); // entidades
+  restoEsc.i32(0); // placas
+  restoEsc.i32(0); // casas
+
+  const bestiarioEsc = new Escritor();
+  if (opciones.bestiarioCrudo) {
+    bestiarioEsc.crudos(opciones.bestiarioCrudo);
+  } else {
+    const muertes = opciones.bestiario?.muertes || [];
+    const vistos = opciones.bestiario?.vistos || [];
+    const hablados = opciones.bestiario?.hablados || [];
+    bestiarioEsc.i32(opciones.bestiario?.cantidadMuertes ?? muertes.length);
+    for (const fila of muertes) {
+      bestiarioEsc.texto(fila.nombre);
+      bestiarioEsc.i32(fila.cantidad);
+    }
+    bestiarioEsc.i32(opciones.bestiario?.cantidadVistos ?? vistos.length);
+    for (const nombre of vistos) bestiarioEsc.texto(nombre);
+    bestiarioEsc.i32(opciones.bestiario?.cantidadHablados ?? hablados.length);
+    for (const nombre of hablados) bestiarioEsc.texto(nombre);
+  }
+
+  const tiles = opciones.tiles || new Uint8Array(0);
+  const cofresBytes = cofresEsc.bytes();
+  const resto = restoEsc.bytes();
+  const bestiarioBytes = bestiarioEsc.bytes();
+  const poderes = opciones.poderes || new Uint8Array(0);
+
+  const pieEsc = new Escritor();
+  pieEsc.u8(1);
+  pieEsc.texto(nombre);
+  pieEsc.i32(id);
+  const pie = pieEsc.bytes();
+
+  const punteros = Array.from({ length: 11 }, () => 0);
   punteros[0] = inicio;
+  punteros[1] = inicio + header.length;
+  punteros[2] = punteros[1] + tiles.length;
+  punteros[3] = punteros[2] + cofresBytes.length;
+  // Carteles, NPCs, entidades, placas y casas van juntos en `resto`.
+  // El puntero 8 cae al final de ese bloque.
+  const despuesCofres = punteros[3] + resto.length;
+  punteros[4] = punteros[3] + 2;
+  punteros[5] = punteros[4] + (release >= 268 ? 4 : 0) + 1 + (release >= 140 ? 1 : 0);
+  punteros[6] = punteros[5] + 4;
+  punteros[7] = punteros[6] + 4;
+  punteros[8] = despuesCofres;
+  punteros[9] = punteros[8] + bestiarioBytes.length;
+  punteros[10] = punteros[9] + poderes.length;
+
   const prologo = new Escritor();
   prologo.i32(release);
   prologo.ascii(opciones.magic ?? 'relogic');
@@ -429,20 +510,24 @@ export function escribirMundo(opciones = {}) {
   if (prefijo.length !== inicio) {
     throw new Error(`El prólogo midió ${prefijo.length} y tenía que medir 72.`);
   }
-  const pieEsc = new Escritor();
-  pieEsc.u8(1);
-  pieEsc.texto(nombre);
-  pieEsc.i32(id);
-  const pie = pieEsc.bytes();
-  const archivo = new Uint8Array(prefijo.length + header.length + pie.length);
+
+  const archivo = new Uint8Array(punteros[10] + pie.length);
   archivo.set(prefijo, 0);
   archivo.set(header, prefijo.length);
-  archivo.set(pie, prefijo.length + header.length);
+  archivo.set(tiles, punteros[1]);
+  archivo.set(cofresBytes, punteros[2]);
+  archivo.set(resto, punteros[3]);
+  archivo.set(bestiarioBytes, punteros[8]);
+  archivo.set(poderes, punteros[9]);
+  archivo.set(pie, punteros[10]);
   return {
     archivo,
-    hasta: prefijo.length + header.length,
+    hasta: punteros[1],
     pie,
-    pieDesde: prefijo.length + header.length,
+    pieDesde: punteros[10],
+    punteros,
+    cofres: cofresBytes,
+    bestiario: bestiarioBytes,
   };
 }
 
