@@ -212,6 +212,52 @@ test('un mundo con cofres y bestiario muestra el contenido y el nombre interno',
   assert.match(archivo.contenido, /Menas/);
 });
 
+test('la cabecera sola, con los rangos de cofres y bestiario, abre el contenido', async () => {
+  const armado = escribirMundo({
+    nombre: 'Isla',
+    tiles: new Uint8Array(24),
+    cofres: [{ x: 100, y: 200, nombre: 'Menas', items: [{ ranura: 0, id: 11, cantidad: 50, prefijo: 0 }] }],
+    bestiario: {
+      muertes: [{ nombre: 'BlueSlime', cantidad: 12 }],
+      vistos: ['Guide'],
+      hablados: ['Guide'],
+    },
+  });
+  const plan = planArchivo('isla.wld', armado.archivo.length, armado.archivo.subarray(0, Math.min(4096, armado.archivo.length)));
+  assert.equal(plan.modo, 'mundo');
+  assert.equal(plan.hasta, armado.hasta);
+  assert.ok(plan.rangos.cofres);
+  assert.ok(plan.rangos.bestiario);
+
+  const resultado = await decodificarBinario({
+    nombre: 'isla.wld',
+    bytes: armado.archivo.subarray(0, plan.hasta),
+    tamano: armado.archivo.length,
+    pie: armado.pie,
+    rangos: {
+      cofres: armado.archivo.subarray(plan.rangos.cofres.desde, plan.rangos.cofres.hasta),
+      bestiario: armado.archivo.subarray(plan.rangos.bestiario.desde, plan.rangos.bestiario.hasta),
+    },
+    omitidos: plan.omitidos,
+  });
+  assert.equal(resultado.ok, true, resultado.error || resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.cofres[0].nombre, 'Menas');
+  assert.equal(resultado.datos.cofres[0].items[0].id, 11);
+  assert.equal(resultado.datos.bestiario.muertes[0].nombre, 'BlueSlime');
+  assert.deepEqual(resultado.datos.bestiario.hablados, ['Guide']);
+
+  const sinRangos = await decodificarBinario({
+    nombre: 'isla.wld',
+    bytes: armado.archivo.subarray(0, plan.hasta),
+    tamano: armado.archivo.length,
+    pie: armado.pie,
+  });
+  assert.equal(sinRangos.ok, true, sinRangos.error);
+  assert.equal(sinRangos.datos.cofres, null);
+  assert.equal(sinRangos.datos.bestiario, null);
+  assert.ok(sinRangos.advertencias.some((aviso) => aviso.includes('cofres')));
+});
+
 test('un mundo 315 lee las ranuras por cofre, no el Int16 compartido', async () => {
   const resultado = await mundoDe({
     release: 315,

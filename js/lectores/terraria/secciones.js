@@ -65,6 +65,7 @@ export function leerCofres(bytes, release) {
   }
 
   const cofres = [];
+  let pilaNegativa = null;
   for (let i = 0; i < cantidad; i += 1) {
     const x = c.i32();
     const y = c.i32();
@@ -93,13 +94,16 @@ export function leerCofres(bytes, release) {
         return { ok: cofres.length > 0, cofres, avisos };
       }
       if (!item.vacio) {
-        if (item.cantidad < 0) avisos.push(`Un cofre trae una pila negativa (${item.cantidad}). La muestro tal cual.`);
+        if (item.cantidad < 0 && pilaNegativa == null) pilaNegativa = item.cantidad;
         items.push({ ranura: slot, id: item.id, cantidad: item.cantidad, prefijo: item.prefijo });
       }
     }
     cofres.push({ x, y, nombre, ranuras, items });
   }
 
+  if (pilaNegativa != null) {
+    avisos.push(`Un cofre trae una pila negativa (${pilaNegativa}). La muestro tal cual.`);
+  }
   if (c.i < bytes.length) {
     avisos.push(`Quedaron ${bytes.length - c.i} bytes de cofres sin leer. No los interpretamos.`);
   }
@@ -136,14 +140,18 @@ export function leerBestiario(bytes) {
     return { ok: false, bestiario: null, avisos: [`El bestiario dice ${nMuertes} conteos de muerte. No los leo.`] };
   }
   const muertes = [];
+  let conteoNegativo = null;
   for (let i = 0; i < nMuertes; i += 1) {
     const nombre = c.texto();
     const cantidad = c.i32();
     if (c.corte) {
       return { ok: false, bestiario: null, avisos: ['La sección del bestiario se corta en los conteos de muerte.'] };
     }
-    if (cantidad < 0) avisos.push(`El bestiario trae un conteo negativo para ${nombre || 'un NPC'}. Lo muestro tal cual.`);
+    if (cantidad < 0 && conteoNegativo == null) conteoNegativo = nombre || 'un NPC';
     muertes.push({ nombre, cantidad });
+  }
+  if (conteoNegativo != null) {
+    avisos.push(`El bestiario trae un conteo negativo para ${conteoNegativo}. Lo muestro tal cual.`);
   }
 
   const vistos = listaNombres(c, MAX_BESTIARIO);

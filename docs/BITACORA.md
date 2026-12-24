@@ -2,6 +2,19 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-24 — Revisión del PR 15
+
+Revisión independiente de los cofres y el bestiario de Terraria. `node --test` sigue en verde (118) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. El corte del release 294, las ranuras compartidas y las tres listas del bestiario coinciden con TEdit, TerraFirma y terra-wld. El nombre del cofre y el del NPC salen escapados.
+
+En la misma rama corregí dos cosas chicas:
+
+- Cada pila negativa y cada conteo negativo del bestiario armaban un aviso. Un mundo hostil podía llenar la pantalla. Ahora hay un aviso por sección.
+- Los tests pasaban el `.wld` entero. La página pide la cabecera y, aparte, los rangos de cofres y bestiario. Ese camino quedó cubierto.
+
+PR: https://github.com/Elluis1/savedeco/pull/15
+
+Próximos pasos: los mismos de la entrada de abajo.
+
 ## 2026-12-24 — Savedeco
 
 Leí los cofres y el bestiario del `.wld` de Terraria. Cookie Clicker, Kittens Game y la cabecera del mundo ya estaban. El formato nombraba esas dos secciones y el lector solo mostraba el tamaño.

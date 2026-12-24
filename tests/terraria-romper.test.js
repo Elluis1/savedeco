@@ -197,6 +197,11 @@ test('un .bak de mundo se anuncia como copia y un .plr de 1.2 no se abre', async
   assert.equal(resultado.ok, true, resultado.error);
   assert.equal(resultado.datos.nombre, 'Copia');
   assert.ok(resultado.advertencias.some((aviso) => aviso.includes('.bak')));
+
+  const viejo = escribirPersonaje({ release: 102, nombre: 'Uno' });
+  const leido = leerPersonaje(viejo);
+  assert.equal(leido.ok, false);
+  assert.match(leido.error, /1\.2/);
 });
 
 test('cofres y bestiario vacíos, truncados, gigantes o de otro juego no tiran', async () => {
@@ -290,6 +295,34 @@ test('cofres y bestiario vacíos, truncados, gigantes o de otro juego no tiran',
   assert.equal(leidoPila.datos.cofres[0].items[0].cantidad, -2);
   assert.equal(leidoPila.datos.cofres[0].items[0].id, 9);
   assert.ok(leidoPila.advertencias.some((aviso) => aviso.includes('negativa')));
+
+  const muchasPilas = escribirMundo({
+    nombre: 'Muchas',
+    cofres: Array.from({ length: 30 }, (_, i) => ({
+      x: i,
+      y: i,
+      nombre: `C${i}`,
+      items: [{ ranura: 0, id: 1, cantidad: -1, prefijo: 0 }],
+    })),
+    bestiario: {
+      muertes: [
+        { nombre: 'BlueSlime', cantidad: -4 },
+        { nombre: 'Guide', cantidad: -2 },
+      ],
+      vistos: [],
+      hablados: [],
+    },
+  });
+  const leidoMuchas = await decodificarBinario({
+    nombre: 'muchas.wld',
+    bytes: muchasPilas.archivo,
+    tamano: muchasPilas.archivo.length,
+    pie: muchasPilas.pie,
+  });
+  assert.equal(leidoMuchas.ok, true, leidoMuchas.error);
+  assert.equal(leidoMuchas.datos.cofres[0].items[0].cantidad, -1);
+  assert.equal(leidoMuchas.advertencias.filter((aviso) => aviso.includes('pila negativa')).length, 1);
+  assert.equal(leidoMuchas.advertencias.filter((aviso) => aviso.includes('conteo negativo')).length, 1);
 });
 
 test('una sección de cofres enorme no se pide, y el mundo igual abre', () => {
@@ -319,9 +352,4 @@ test('una sección de cofres enorme no se pide, y el mundo igual abre', () => {
   assert.equal(plan.rangos.cofres, undefined);
   assert.ok(plan.omitidos.includes('cofres'));
   assert.equal(plan.rangos.bestiario.desde, 9_010_000);
-
-  const viejo = escribirPersonaje({ release: 102, nombre: 'Uno' });
-  const leido = leerPersonaje(viejo);
-  assert.equal(leido.ok, false);
-  assert.match(leido.error, /1\.2/);
 });
