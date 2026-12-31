@@ -1,5 +1,6 @@
 // Qué bytes hay que pedir. Un .wld se lee por rangos: la cabecera, los cofres,
-// el bestiario y, si entra, un pedazo del pie. Los bloques no se piden.
+// los carteles, los NPCs, las casas, el bestiario y, si entra, un pedazo del pie.
+// Los bloques no se piden.
 
 import { Cursor } from './cursor.js';
 import {
@@ -16,7 +17,7 @@ import {
   mensajeViejo,
 } from './mensajes.js';
 import { TOPE_PLR } from './cifrado.js';
-import { TOPE_BESTIARIO, TOPE_COFRES } from './secciones.js';
+import { TOPE_BESTIARIO, TOPE_CARTELES, TOPE_CASAS, TOPE_COFRES, TOPE_NPCS } from './secciones.js';
 import { RELEASE_MAX, RELEASE_MINIMO, esReleasePlausible } from './versiones.js';
 
 export const MUESTRA = 4096;
@@ -144,9 +145,18 @@ export function planDesdeMuestra(nombre, tamano, muestra) {
     const desde = prologo.punteros[10];
     if (desde < peso) pie = { desde, hasta: Math.min(peso, desde + TOPE_PIE) };
     const cofres = rangoDe(prologo.punteros, 2, peso, TOPE_COFRES);
+    const carteles = rangoDe(prologo.punteros, 3, peso, TOPE_CARTELES);
+    const npcs = rangoDe(prologo.punteros, 4, peso, TOPE_NPCS);
+    const casas = rangoDe(prologo.punteros, 7, peso, TOPE_CASAS);
     const bestiario = rangoDe(prologo.punteros, 8, peso, TOPE_BESTIARIO);
     if (cofres?.omitido) omitidos.push('cofres');
     else if (cofres) rangos.cofres = cofres;
+    if (carteles?.omitido) omitidos.push('carteles');
+    else if (carteles) rangos.carteles = carteles;
+    if (npcs?.omitido) omitidos.push('npcs');
+    else if (npcs) rangos.npcs = npcs;
+    if (casas?.omitido) omitidos.push('casas');
+    else if (casas) rangos.casas = casas;
     if (bestiario?.omitido) omitidos.push('bestiario');
     else if (bestiario) rangos.bestiario = bestiario;
   }

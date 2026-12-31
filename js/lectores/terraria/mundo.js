@@ -1,11 +1,12 @@
-// Mundo .wld, solo la cabecera. El orden es el de LoadHeaderFlags en TEdit
-// (World.FileV2.cs), mirado el 2026-12-10. Los bloques no se parsean: el tamaño
-// sale del puntero. Si la lectura se pasa de ese puntero, no mostramos jefes.
+// Mundo .wld: cabecera, cofres, carteles, NPCs, casas y bestiario. El orden es
+// el de LoadHeaderFlags y las secciones de TEdit (World.FileV2.cs). Los bloques
+// no se parsean: el tamaño sale del puntero. Si la lectura se pasa del puntero
+// de los bloques, no mostramos jefes.
 
 import { leerPrologoMundo } from './archivo.js';
 import { Cursor } from './cursor.js';
 import { MENSAJE_CORTO, MENSAJE_PUNTEROS } from './mensajes.js';
-import { leerBestiario, leerCofres } from './secciones.js';
+import { leerBestiario, leerCarteles, leerCasas, leerCofres, leerNpcs } from './secciones.js';
 import { RELEASE_AVISO, versionVisible } from './versiones.js';
 
 const NOMBRES_SECCION = [
@@ -428,22 +429,53 @@ export function leerMundo(bytes, tamano, pie, rangos, omitidos) {
   }
 
   let cofres = null;
+  let carteles = null;
+  let npcs = null;
+  let casas = null;
   let bestiario = null;
-  if (Array.isArray(omitidos) && omitidos.includes('cofres')) {
+  const omitido = (nombre) => Array.isArray(omitidos) && omitidos.includes(nombre);
+  if (omitido('cofres')) {
     avisos.push('La sección de cofres es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
   }
-  if (Array.isArray(omitidos) && omitidos.includes('bestiario')) {
+  if (omitido('carteles')) {
+    avisos.push('La sección de carteles es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
+  }
+  if (omitido('npcs')) {
+    avisos.push('La sección de NPCs es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
+  }
+  if (omitido('casas')) {
+    avisos.push('La sección de casas es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
+  }
+  if (omitido('bestiario')) {
     avisos.push('La sección del bestiario es demasiado grande para pedirla. El tamaño sigue en el panel de secciones.');
   }
   if (prologo.punteros.length === 11) {
-    if (!(Array.isArray(omitidos) && omitidos.includes('cofres'))) {
+    if (!omitido('cofres')) {
       const cofresBytes = bytesDeSeccion(bytes, prologo.punteros[2], prologo.punteros[3], rangos?.cofres);
       const leidoCofres = leerCofres(cofresBytes, prologo.release);
       avisos.push(...leidoCofres.avisos);
       if (leidoCofres.ok) cofres = leidoCofres.cofres;
     }
+    if (!omitido('carteles')) {
+      const cartelesBytes = bytesDeSeccion(bytes, prologo.punteros[3], prologo.punteros[4], rangos?.carteles);
+      const leidoCarteles = leerCarteles(cartelesBytes, prologo.release);
+      avisos.push(...leidoCarteles.avisos);
+      if (leidoCarteles.ok) carteles = leidoCarteles.carteles;
+    }
+    if (!omitido('npcs')) {
+      const npcsBytes = bytesDeSeccion(bytes, prologo.punteros[4], prologo.punteros[5], rangos?.npcs);
+      const leidoNpcs = leerNpcs(npcsBytes, prologo.release);
+      avisos.push(...leidoNpcs.avisos);
+      if (leidoNpcs.ok) npcs = leidoNpcs.npcs;
+    }
+    if (!omitido('casas')) {
+      const casasBytes = bytesDeSeccion(bytes, prologo.punteros[7], prologo.punteros[8], rangos?.casas);
+      const leidoCasas = leerCasas(casasBytes);
+      avisos.push(...leidoCasas.avisos);
+      if (leidoCasas.ok) casas = leidoCasas.casas;
+    }
 
-    if (prologo.release >= 210 && !(Array.isArray(omitidos) && omitidos.includes('bestiario'))) {
+    if (prologo.release >= 210 && !omitido('bestiario')) {
       const bestiarioBytes = bytesDeSeccion(bytes, prologo.punteros[8], prologo.punteros[9], rangos?.bestiario);
       const leidoBestiario = leerBestiario(bestiarioBytes);
       avisos.push(...leidoBestiario.avisos);
@@ -461,6 +493,9 @@ export function leerMundo(bytes, tamano, pie, rangos, omitidos) {
       desconocidos,
       pie: pieLeido,
       cofres,
+      carteles,
+      npcs,
+      casas,
       bestiario,
     },
   };

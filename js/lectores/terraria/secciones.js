@@ -1,6 +1,6 @@
-// Cofres (sección 2) y bestiario (sección 8). El orden es el de LoadChestData
-// y Bestiary.Load en TEdit, contrastado con TerraFirma y terra-wld. Los bloques
-// no entran: cada sección se pide por el puntero.
+// Cofres (sección 2), carteles (3), NPCs (4), casas (7) y bestiario (8).
+// El orden es el de TEdit (World.FileV2.cs), contrastado con TerraFirma y
+// terra-wld. Los bloques no entran: cada sección se pide por el puntero.
 
 import { Cursor } from './cursor.js';
 
@@ -11,6 +11,19 @@ export const RELEASE_RANURAS = 294;
 export const MAX_BESTIARIO = 4_000;
 export const TOPE_COFRES = 8 * 1024 * 1024;
 export const TOPE_BESTIARIO = 2 * 1024 * 1024;
+export const MAX_CARTELES_VIEJOS = 1_000;
+export const MAX_CARTELES = 32_000;
+export const RELEASE_CARTELES = 315;
+export const TOPE_CARTELES = 8 * 1024 * 1024;
+export const MAX_TEXTO_CARTEL = 2_000;
+export const MAX_NPCS = 200;
+export const MAX_SHIMMER = 697;
+export const RELEASE_SHIMMER = 268;
+export const RELEASE_VARIACION = 213;
+export const RELEASE_DESPAWN = 315;
+export const TOPE_NPCS = 2 * 1024 * 1024;
+export const MAX_CASAS = 697;
+export const TOPE_CASAS = 256 * 1024;
 
 function acotar(c, n, maximo) {
   if (!Number.isInteger(n) || n < 0 || n > maximo) {
@@ -187,4 +200,206 @@ export function filasBestiario(bestiario) {
   for (const nombre of bestiario.vistos || []) tomar(nombre).visto = true;
   for (const nombre of bestiario.hablados || []) tomar(nombre).hablado = true;
   return [...mapa.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'en'));
+}
+
+function topeCarteles(release) {
+  return release >= RELEASE_CARTELES ? MAX_CARTELES : MAX_CARTELES_VIEJOS;
+}
+
+export function leerCarteles(bytes, release) {
+  const avisos = [];
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
+    return { ok: false, carteles: null, avisos: ['La sección de carteles no está en lo que se pidió.'] };
+  }
+  if (bytes.length > TOPE_CARTELES) {
+    return { ok: false, carteles: null, avisos: ['La sección de carteles es demasiado grande para leerla en esta máquina.'] };
+  }
+
+  const c = new Cursor(bytes);
+  const cantidad = c.i16();
+  if (c.corte) {
+    return { ok: false, carteles: null, avisos: ['La sección de carteles está cortada.'] };
+  }
+  const tope = topeCarteles(release);
+  if (!acotar(c, cantidad, tope)) {
+    return { ok: false, carteles: null, avisos: [`El mundo dice ${cantidad} carteles. El tope de este release es ${tope}: no los leo.`] };
+  }
+
+  const carteles = [];
+  let textoLargo = false;
+  for (let i = 0; i < cantidad; i += 1) {
+    const texto = c.texto();
+    const x = c.i32();
+    const y = c.i32();
+    if (c.corte) {
+      avisos.push('La sección de carteles se corta a mitad de un cartel. Lo de antes sí.');
+      return { ok: carteles.length > 0, carteles, avisos };
+    }
+    let visible = texto;
+    if (texto.length > MAX_TEXTO_CARTEL) {
+      visible = texto.slice(0, MAX_TEXTO_CARTEL);
+      textoLargo = true;
+    }
+    carteles.push({ texto: visible, x, y, recortado: texto.length > MAX_TEXTO_CARTEL });
+  }
+  if (textoLargo) {
+    avisos.push(`Un cartel trae más de ${MAX_TEXTO_CARTEL} caracteres. Muestro el principio.`);
+  }
+  if (c.i < bytes.length) {
+    avisos.push(`Quedaron ${bytes.length - c.i} bytes de carteles sin leer. No los interpretamos.`);
+  }
+  return { ok: true, carteles, avisos };
+}
+
+function leerNpcPueblo(c, release) {
+  const id = c.i32();
+  const nombre = c.texto();
+  const x = c.f32();
+  const y = c.f32();
+  const sinCasa = c.bool();
+  const casaX = c.i32();
+  const casaY = c.i32();
+  if (c.corte) return null;
+  let variacion = null;
+  if (release >= RELEASE_VARIACION) {
+    const bits = c.u8();
+    if (c.corte) return null;
+    // TEdit lee un BitsByte y, si el bit 0 está prendido, el Int32. TerraFirma
+    // lo llama Bool. Un byte que no es 0 ni 1 sigue el bit 0, como TEdit.
+    if ((bits & 1) === 1) {
+      variacion = c.i32();
+      if (c.corte) return null;
+    }
+  }
+  let despawn = null;
+  if (release >= RELEASE_DESPAWN) {
+    despawn = c.bool();
+    if (c.corte) return null;
+  }
+  return { id, nombre, x, y, sinCasa, casaX, casaY, variacion, despawn };
+}
+
+function leerNpcSuelto(c) {
+  const id = c.i32();
+  const x = c.f32();
+  const y = c.f32();
+  if (c.corte) return null;
+  return { id, x, y };
+}
+
+export function leerNpcs(bytes, release) {
+  const avisos = [];
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
+    return { ok: false, npcs: null, avisos: ['La sección de NPCs no está en lo que se pidió.'] };
+  }
+  if (bytes.length > TOPE_NPCS) {
+    return { ok: false, npcs: null, avisos: ['La sección de NPCs es demasiado grande para leerla en esta máquina.'] };
+  }
+
+  const c = new Cursor(bytes);
+  const shimmer = [];
+  if (release >= RELEASE_SHIMMER) {
+    const n = c.i32();
+    if (c.corte) {
+      return { ok: false, npcs: null, avisos: ['La sección de NPCs está cortada.'] };
+    }
+    if (!acotar(c, n, MAX_SHIMMER)) {
+      return { ok: false, npcs: null, avisos: [`La lista de NPCs con shimmer dice ${n}. No la leo.`] };
+    }
+    for (let i = 0; i < n; i += 1) {
+      shimmer.push(c.i32());
+      if (c.corte) {
+        return { ok: false, npcs: null, avisos: ['La sección de NPCs se corta en la lista de shimmer.'] };
+      }
+    }
+  }
+
+  const pueblo = [];
+  let activo = c.bool();
+  if (c.corte) {
+    return { ok: false, npcs: null, avisos: ['La sección de NPCs está cortada.'] };
+  }
+  while (activo) {
+    if (pueblo.length >= MAX_NPCS) {
+      avisos.push(`Hay más de ${MAX_NPCS} NPCs de pueblo. No leo ese ni los que siguen.`);
+      return { ok: pueblo.length > 0, npcs: { pueblo, sueltos: [], shimmer }, avisos };
+    }
+    const npc = leerNpcPueblo(c, release);
+    if (!npc) {
+      avisos.push('La sección de NPCs se corta a mitad de un NPC de pueblo. Lo de antes sí.');
+      return { ok: pueblo.length > 0, npcs: { pueblo, sueltos: [], shimmer }, avisos };
+    }
+    pueblo.push(npc);
+    activo = c.bool();
+    if (c.corte) {
+      avisos.push('La sección de NPCs se corta antes del cierre de la lista de pueblo.');
+      return { ok: true, npcs: { pueblo, sueltos: [], shimmer }, avisos };
+    }
+  }
+
+  const sueltos = [];
+  if (release >= 140) {
+    let hay = c.bool();
+    if (c.corte) {
+      avisos.push('La sección de NPCs se corta antes de la segunda lista.');
+      return { ok: true, npcs: { pueblo, sueltos, shimmer }, avisos };
+    }
+    while (hay) {
+      if (sueltos.length >= MAX_NPCS) {
+        avisos.push(`Hay más de ${MAX_NPCS} NPCs en la segunda lista. No leo ese ni los que siguen.`);
+        return { ok: true, npcs: { pueblo, sueltos, shimmer }, avisos };
+      }
+      const npc = leerNpcSuelto(c);
+      if (!npc) {
+        avisos.push('La sección de NPCs se corta a mitad de la segunda lista. Lo de antes sí.');
+        return { ok: true, npcs: { pueblo, sueltos, shimmer }, avisos };
+      }
+      sueltos.push(npc);
+      hay = c.bool();
+      if (c.corte) {
+        avisos.push('La sección de NPCs se corta antes del cierre de la segunda lista.');
+        return { ok: true, npcs: { pueblo, sueltos, shimmer }, avisos };
+      }
+    }
+  }
+
+  if (c.i < bytes.length) {
+    avisos.push(`Quedaron ${bytes.length - c.i} bytes de NPCs sin leer. No los interpretamos.`);
+  }
+  return { ok: true, npcs: { pueblo, sueltos, shimmer }, avisos };
+}
+
+export function leerCasas(bytes) {
+  const avisos = [];
+  if (!(bytes instanceof Uint8Array) || bytes.length === 0) {
+    return { ok: false, casas: null, avisos: ['La sección de casas no está en lo que se pidió.'] };
+  }
+  if (bytes.length > TOPE_CASAS) {
+    return { ok: false, casas: null, avisos: ['La sección de casas es demasiado grande para leerla en esta máquina.'] };
+  }
+
+  const c = new Cursor(bytes);
+  const cantidad = c.i32();
+  if (c.corte) {
+    return { ok: false, casas: null, avisos: ['La sección de casas está cortada.'] };
+  }
+  if (!acotar(c, cantidad, MAX_CASAS)) {
+    return { ok: false, casas: null, avisos: [`El mundo dice ${cantidad} casas. No las leo.`] };
+  }
+
+  const casas = [];
+  for (let i = 0; i < cantidad; i += 1) {
+    const id = c.i32();
+    const x = c.i32();
+    const y = c.i32();
+    if (c.corte) {
+      avisos.push('La sección de casas se corta a mitad de una casa. Lo de antes sí.');
+      return { ok: casas.length > 0, casas, avisos };
+    }
+    casas.push({ id, x, y });
+  }
+  if (c.i < bytes.length) {
+    avisos.push(`Quedaron ${bytes.length - c.i} bytes de casas sin leer. No los interpretamos.`);
+  }
+  return { ok: true, casas, avisos };
 }

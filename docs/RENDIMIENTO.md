@@ -221,3 +221,28 @@ El peso cambió por `secciones.js` y los dos paneles nuevos.
 La decodificación de un export de texto no se movió de forma notable. Un `.wld` sintético de 21 KB, con 200 cofres y 80 entradas de bestiario, se abre en 0,96 ms. Un mundo de 80 MB no se pide entero: el plan lee la cabecera, los cofres, el bestiario y, como mucho, 4 KB del pie.
 
 El primer pintado dio 60 ms de mediana (112, 60, 64, 48 y 52). Con el CPU a 4×, el frame de Elluis quedó en 165 ms y 2 178 nodos. Importar los lectores en un proceso nuevo tarda unos 13 ms.
+
+## 2026-12-31 — carteles, NPCs y casas de Terraria
+
+Misma clase de máquina (Linux 6.12.120+, Node v24.24.0, Chrome headless, 4 núcleos, 16 GB). No toqué el reuso del base64 ni los lectores de Cookie Clicker y Kittens. El `.wld` ahora pide, además de la cabecera, los cofres, el bestiario y el pie, los rangos de carteles, NPCs y casas. Los bloques siguen sin pedirse.
+
+El peso cambió por `secciones.js`, los tres paneles nuevos y los rangos extra de `app.js`.
+
+| | 24 dic | 31 dic |
+| --- | ---: | ---: |
+| Total | 395 758 B | 412 587 B |
+| Gzip | 112 900 B | 115 582 B |
+| JS | 384 412 B | 401 241 B |
+| HTML | 2 525 B | 2 525 B |
+
+`secciones.js` pasó a 14 510 B (3 068 B gzip). `paneles.js` de Terraria pasó a 33 114 B. `app.js` pasó a 8 967 B.
+
+| Caso de Cookie Clicker | 24 dic | 31 dic |
+| --- | ---: | ---: |
+| Fixture de Elluis | 0,85 ms | 0,72 ms |
+| Sintético, 400 KB de plano, escapado | 7,8 ms | 7,2 ms |
+| Basura de 2 MB, rechazada | 26,4 ms | 24,2 ms |
+
+La decodificación de un export de texto no empeoró. Un `.wld` sintético de 20 KB, con 200 cofres y 80 entradas de bestiario, se abre en 0,59 ms. El mismo mundo con 80 carteles, 20 NPCs de pueblo y 20 casas, en 0,28 ms: la diferencia está en el ruido de esta máquina. Un mundo de 80 MB no se pide entero.
+
+El primer pintado dio 44 ms de mediana (88, 40, 44, 48 y 36). Con el CPU a 4×, el frame de Elluis quedó en 165 ms y 2 178 nodos. Importar los lectores en un proceso nuevo tarda unos 12 ms.

@@ -442,14 +442,73 @@ export function escribirMundo(opciones = {}) {
     }
   }
 
-  const restoEsc = new Escritor();
-  restoEsc.i16(0); // carteles
-  if (release >= 268) restoEsc.i32(0);
-  restoEsc.bool(false); // NPCs
-  if (release >= 140) restoEsc.bool(false); // bichos
-  restoEsc.i32(0); // entidades
-  restoEsc.i32(0); // placas
-  restoEsc.i32(0); // casas
+  const cartelesEsc = new Escritor();
+  if (opciones.cartelesCrudos) {
+    cartelesEsc.crudos(opciones.cartelesCrudos);
+  } else {
+    const carteles = opciones.carteles || [];
+    cartelesEsc.i16(opciones.cantidadCarteles ?? carteles.length);
+    for (const cartel of carteles) {
+      cartelesEsc.texto(cartel.texto ?? '');
+      cartelesEsc.i32(cartel.x ?? 0);
+      cartelesEsc.i32(cartel.y ?? 0);
+    }
+  }
+
+  const npcsEsc = new Escritor();
+  if (opciones.npcsCrudos) {
+    npcsEsc.crudos(opciones.npcsCrudos);
+  } else {
+    if (release >= 268) {
+      const shimmer = opciones.npcs?.shimmer || [];
+      npcsEsc.i32(opciones.npcs?.cantidadShimmer ?? shimmer.length);
+      for (const id of shimmer) npcsEsc.i32(id);
+    }
+    for (const npc of opciones.npcs?.pueblo || []) {
+      npcsEsc.bool(true);
+      npcsEsc.i32(npc.id ?? 0);
+      npcsEsc.texto(npc.nombre ?? '');
+      npcsEsc.f32(npc.x ?? 0);
+      npcsEsc.f32(npc.y ?? 0);
+      npcsEsc.bool(!!npc.sinCasa);
+      npcsEsc.i32(npc.casaX ?? 0);
+      npcsEsc.i32(npc.casaY ?? 0);
+      if (release >= 213) {
+        const bits = npc.bitsVariacion ?? (npc.variacion == null ? 0 : 1);
+        npcsEsc.u8(bits);
+        if ((bits & 1) === 1) npcsEsc.i32(npc.variacion ?? 0);
+      }
+      if (release >= 315) npcsEsc.bool(!!npc.despawn);
+    }
+    npcsEsc.bool(false);
+    if (release >= 140) {
+      for (const npc of opciones.npcs?.sueltos || []) {
+        npcsEsc.bool(true);
+        npcsEsc.i32(npc.id ?? 0);
+        npcsEsc.f32(npc.x ?? 0);
+        npcsEsc.f32(npc.y ?? 0);
+      }
+      npcsEsc.bool(false);
+    }
+  }
+
+  const entidadesEsc = new Escritor();
+  entidadesEsc.i32(0);
+  const placasEsc = new Escritor();
+  placasEsc.i32(0);
+
+  const casasEsc = new Escritor();
+  if (opciones.casasCrudas) {
+    casasEsc.crudos(opciones.casasCrudas);
+  } else {
+    const casas = opciones.casas || [];
+    casasEsc.i32(opciones.cantidadCasas ?? casas.length);
+    for (const casa of casas) {
+      casasEsc.i32(casa.id ?? 0);
+      casasEsc.i32(casa.x ?? 0);
+      casasEsc.i32(casa.y ?? 0);
+    }
+  }
 
   const bestiarioEsc = new Escritor();
   if (opciones.bestiarioCrudo) {
@@ -471,7 +530,11 @@ export function escribirMundo(opciones = {}) {
 
   const tiles = opciones.tiles || new Uint8Array(0);
   const cofresBytes = cofresEsc.bytes();
-  const resto = restoEsc.bytes();
+  const cartelesBytes = cartelesEsc.bytes();
+  const npcsBytes = npcsEsc.bytes();
+  const entidadesBytes = entidadesEsc.bytes();
+  const placasBytes = placasEsc.bytes();
+  const casasBytes = casasEsc.bytes();
   const bestiarioBytes = bestiarioEsc.bytes();
   const poderes = opciones.poderes || new Uint8Array(0);
 
@@ -486,14 +549,11 @@ export function escribirMundo(opciones = {}) {
   punteros[1] = inicio + header.length;
   punteros[2] = punteros[1] + tiles.length;
   punteros[3] = punteros[2] + cofresBytes.length;
-  // Carteles, NPCs, entidades, placas y casas van juntos en `resto`.
-  // El puntero 8 cae al final de ese bloque.
-  const despuesCofres = punteros[3] + resto.length;
-  punteros[4] = punteros[3] + 2;
-  punteros[5] = punteros[4] + (release >= 268 ? 4 : 0) + 1 + (release >= 140 ? 1 : 0);
-  punteros[6] = punteros[5] + 4;
-  punteros[7] = punteros[6] + 4;
-  punteros[8] = despuesCofres;
+  punteros[4] = punteros[3] + cartelesBytes.length;
+  punteros[5] = punteros[4] + npcsBytes.length;
+  punteros[6] = punteros[5] + entidadesBytes.length;
+  punteros[7] = punteros[6] + placasBytes.length;
+  punteros[8] = punteros[7] + casasBytes.length;
   punteros[9] = punteros[8] + bestiarioBytes.length;
   punteros[10] = punteros[9] + poderes.length;
 
@@ -516,7 +576,11 @@ export function escribirMundo(opciones = {}) {
   archivo.set(header, prefijo.length);
   archivo.set(tiles, punteros[1]);
   archivo.set(cofresBytes, punteros[2]);
-  archivo.set(resto, punteros[3]);
+  archivo.set(cartelesBytes, punteros[3]);
+  archivo.set(npcsBytes, punteros[4]);
+  archivo.set(entidadesBytes, punteros[5]);
+  archivo.set(placasBytes, punteros[6]);
+  archivo.set(casasBytes, punteros[7]);
   archivo.set(bestiarioBytes, punteros[8]);
   archivo.set(poderes, punteros[9]);
   archivo.set(pie, punteros[10]);
@@ -527,6 +591,9 @@ export function escribirMundo(opciones = {}) {
     pieDesde: punteros[10],
     punteros,
     cofres: cofresBytes,
+    carteles: cartelesBytes,
+    npcs: npcsBytes,
+    casas: casasBytes,
     bestiario: bestiarioBytes,
   };
 }

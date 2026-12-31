@@ -109,7 +109,8 @@ const NOTAS = [
   'Savedeco lee Terraria en el navegador y no modifica el archivo.',
   'Los ítems, prefijos y buffs van como número. No hay un catálogo de nombres con licencia para copiarlo.',
   'Del mundo no se leen los bloques. El tamaño de esa sección sale del puntero.',
-  'Los cofres y el bestiario se leen. Carteles, NPCs, casas y poderes de viaje se informan por el tamaño de la sección.',
+  'Los cofres, los carteles, los NPCs, las casas y el bestiario se leen. Entidades, placas y poderes de viaje se informan por el tamaño de la sección.',
+  'El texto del cartel y el nombre del NPC salen como están en el archivo. El id del NPC va como número.',
   'El bestiario muestra el nombre interno del NPC, el mismo que escribe el archivo. No se traduce.',
   'Un release anterior a la 1.4 (225) se reconoce y no se abre. Uno mayor que 318 se lee con las reglas conocidas y se avisa.',
   'La vagoneta suprema se muestra como el byte del archivo: el significado no está confirmado.',
@@ -483,7 +484,7 @@ function panelesMundo(datos) {
     tipo: 'tabla',
     titulo: 'Secciones',
     nota: bloques
-      ? `Los bloques ocupan ${textoBytes(bloques.bytes)} y no los leímos. Cofres y bestiario sí se abren, si la sección entra.`
+      ? `Los bloques ocupan ${textoBytes(bloques.bytes)} y no los leímos. Cofres, carteles, NPCs, casas y bestiario sí se abren, si la sección entra.`
       : 'Tamaño de cada puntero. Los bloques no se leen.',
     columnas: [
       { id: 'nombre', etiqueta: 'Sección' },
@@ -557,6 +558,103 @@ function panelesMundo(datos) {
     })),
   };
 
+  const cartelesLeidos = Array.isArray(datos.carteles) ? datos.carteles : [];
+  const cartelesMuestra = cartelesLeidos.slice(0, MAX_PANTALLA);
+  const carteles = {
+    id: 'carteles',
+    tipo: 'tabla',
+    titulo: 'Carteles',
+    nota: datos.carteles == null
+      ? 'No se abrió la sección de carteles. El tamaño sigue en el otro panel.'
+      : cartelesLeidos.length > cartelesMuestra.length
+        ? `Hay ${cartelesLeidos.length} carteles. En pantalla van ${cartelesMuestra.length}. El texto es el del archivo.`
+        : 'Posición en tiles y el texto tal cual. Un cartel vacío también entra.',
+    columnas: [
+      { id: 'posicion', etiqueta: 'Dónde' },
+      { id: 'texto', etiqueta: 'Texto' },
+    ],
+    filas: cartelesMuestra.map((cartel) => ({
+      posicion: texto(`${cartel.x}, ${cartel.y}`),
+      texto: texto(cartel.texto || ''),
+    })),
+  };
+
+  const puebloNpcs = datos.npcs?.pueblo || [];
+  const sueltosNpcs = datos.npcs?.sueltos || [];
+  const shimmerNpcs = datos.npcs?.shimmer || [];
+  const npcsFilas = [
+    ...puebloNpcs.map((npc) => ({
+      clase: 'pueblo',
+      id: npc.id,
+      nombre: npc.nombre || '',
+      donde: `${npc.x}, ${npc.y}`,
+      casa: npc.sinCasa ? 'sin casa' : `${npc.casaX}, ${npc.casaY}`,
+      extra: [
+        npc.variacion == null ? '' : `variación ${npc.variacion}`,
+        npc.despawn == null ? '' : (npc.despawn ? 'homelessDespawn sí' : 'homelessDespawn no'),
+      ].filter(Boolean).join(', '),
+    })),
+    ...sueltosNpcs.map((npc) => ({
+      clase: 'suelto',
+      id: npc.id,
+      nombre: '',
+      donde: `${npc.x}, ${npc.y}`,
+      casa: '',
+      extra: '',
+    })),
+  ];
+  const npcsMuestra = npcsFilas.slice(0, MAX_PANTALLA);
+  const npcs = {
+    id: 'npcs',
+    tipo: 'tabla',
+    titulo: 'NPCs del mundo',
+    nota: datos.npcs == null
+      ? 'No se abrió la sección de NPCs. El tamaño sigue en el otro panel.'
+      : [
+        npcsFilas.length > npcsMuestra.length
+          ? `Hay ${npcsFilas.length} NPCs. En pantalla van ${npcsMuestra.length}.`
+          : 'El id es el del archivo. El nombre es el que le pusieron, si lo trae. La posición va en píxeles; la casa, en tiles.',
+        shimmerNpcs.length ? `Shimmer: ${shimmerNpcs.join(', ')}.` : '',
+      ].filter(Boolean).join(' '),
+    columnas: [
+      { id: 'clase', etiqueta: 'Lista' },
+      { id: 'id', etiqueta: 'Id' },
+      { id: 'nombre', etiqueta: 'Nombre' },
+      { id: 'donde', etiqueta: 'Dónde' },
+      { id: 'casa', etiqueta: 'Casa' },
+      { id: 'extra', etiqueta: 'Más' },
+    ],
+    filas: npcsMuestra.map((fila) => ({
+      clase: texto(fila.clase),
+      id: { numero: fila.id },
+      nombre: texto(fila.nombre),
+      donde: texto(fila.donde),
+      casa: texto(fila.casa),
+      extra: texto(fila.extra),
+    })),
+  };
+
+  const casasLeidas = Array.isArray(datos.casas) ? datos.casas : [];
+  const casasMuestra = casasLeidas.slice(0, MAX_PANTALLA);
+  const casas = {
+    id: 'casas',
+    tipo: 'tabla',
+    titulo: 'Casas',
+    nota: datos.casas == null
+      ? 'No se abrió la sección de casas. El tamaño sigue en el otro panel.'
+      : casasLeidas.length > casasMuestra.length
+        ? `Hay ${casasLeidas.length} casas. En pantalla van ${casasMuestra.length}. El id del NPC va como número.`
+        : 'Cada casa guarda el id del NPC y la posición en tiles, aunque el NPC no esté en el mundo.',
+    columnas: [
+      { id: 'id', etiqueta: 'NPC' },
+      { id: 'posicion', etiqueta: 'Dónde' },
+    ],
+    filas: casasMuestra.map((casa) => ({
+      id: { numero: casa.id },
+      posicion: texto(`${casa.x}, ${casa.y}`),
+    })),
+  };
+
   const bestiarioFilas = filasBestiario(datos.bestiario);
   const bestiarioMuestra = bestiarioFilas.slice(0, MAX_PANTALLA);
   const bestiario = {
@@ -582,7 +680,7 @@ function panelesMundo(datos) {
     })),
   };
 
-  return [resumen, jefes, pueblo, semillas, cofres, bestiario, secciones];
+  return [resumen, jefes, pueblo, semillas, cofres, carteles, npcs, casas, bestiario, secciones];
 }
 
 export function armarPaneles(datos) {
@@ -642,6 +740,83 @@ export function armarExportacion(datos) {
               x: cofre.x,
               y: cofre.y,
               contenido: textoCofre(cofre),
+            })),
+          },
+        },
+        {
+          id: 'carteles',
+          titulo: 'Carteles',
+          nota: datos.carteles == null
+            ? 'La sección no se abrió.'
+            : (datos.carteles.length > MAX_EXPORT
+              ? `Hay ${datos.carteles.length}. En este archivo van ${MAX_EXPORT}.`
+              : 'Texto del archivo y posición en tiles.'),
+          tabla: {
+            columnas: [
+              { id: 'x', etiqueta: 'X', tipo: 'entero' },
+              { id: 'y', etiqueta: 'Y', tipo: 'entero' },
+              { id: 'texto', etiqueta: 'Texto', tipo: 'texto' },
+            ],
+            filas: (datos.carteles || []).slice(0, MAX_EXPORT).map((cartel) => ({
+              x: cartel.x,
+              y: cartel.y,
+              texto: cartel.texto || '',
+            })),
+          },
+        },
+        {
+          id: 'npcs',
+          titulo: 'NPCs del mundo',
+          nota: datos.npcs == null
+            ? 'La sección no se abrió.'
+            : 'Id numérico. El nombre es el del archivo.',
+          tabla: {
+            columnas: [
+              { id: 'clase', etiqueta: 'Lista', tipo: 'texto' },
+              { id: 'id', etiqueta: 'Id', tipo: 'entero' },
+              { id: 'nombre', etiqueta: 'Nombre', tipo: 'texto' },
+              { id: 'x', etiqueta: 'X', tipo: 'numero' },
+              { id: 'y', etiqueta: 'Y', tipo: 'numero' },
+              { id: 'casa', etiqueta: 'Casa', tipo: 'texto' },
+            ],
+            filas: [
+              ...(datos.npcs?.pueblo || []).slice(0, MAX_EXPORT).map((npc) => ({
+                clase: 'pueblo',
+                id: npc.id,
+                nombre: npc.nombre || '',
+                x: npc.x,
+                y: npc.y,
+                casa: npc.sinCasa ? 'sin casa' : `${npc.casaX}, ${npc.casaY}`,
+              })),
+              ...(datos.npcs?.sueltos || []).slice(0, MAX_EXPORT).map((npc) => ({
+                clase: 'suelto',
+                id: npc.id,
+                nombre: '',
+                x: npc.x,
+                y: npc.y,
+                casa: '',
+              })),
+            ],
+          },
+        },
+        {
+          id: 'casas',
+          titulo: 'Casas',
+          nota: datos.casas == null
+            ? 'La sección no se abrió.'
+            : (datos.casas.length > MAX_EXPORT
+              ? `Hay ${datos.casas.length}. En este archivo van ${MAX_EXPORT}.`
+              : 'Id del NPC y posición en tiles.'),
+          tabla: {
+            columnas: [
+              { id: 'id', etiqueta: 'NPC', tipo: 'entero' },
+              { id: 'x', etiqueta: 'X', tipo: 'entero' },
+              { id: 'y', etiqueta: 'Y', tipo: 'entero' },
+            ],
+            filas: (datos.casas || []).slice(0, MAX_EXPORT).map((casa) => ({
+              id: casa.id,
+              x: casa.x,
+              y: casa.y,
             })),
           },
         },

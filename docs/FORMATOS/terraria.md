@@ -18,6 +18,7 @@ Fuentes usadas el 2026-10-20:
 - [Kaitai del `.plr` para el release 234](https://gist.github.com/iconmaster5326/3c723eba0b0ebfc41f85f6b1cc00df91). Después del release lee 8 bytes de un saque (se come el magic) y dice "sin padding". Sirve para las cantidades de ranuras de esa versión. No para los offsets.
 - Wiki de cofres, historial de la 1.4.0.1: el tope de cofres colocados pasó de 1000 a 8000. [Chests, fandom](https://terraria.fandom.com/wiki/Chests). TEdit deja el mismo 8000 en `DefaultMaxChests` de [`WorldConfiguration.cs`](https://github.com/TEdit/Terraria-Map-Editor/blob/main/src/TEdit.Terraria/WorldConfiguration.cs).
 - Cofres y bestiario, mirados el 2026-12-24: `LoadChestData` en el mismo `World.FileV2.cs`, [`Bestiary.cs`](https://github.com/TEdit/Terraria-Map-Editor/blob/main/src/TEdit.Terraria/Bestiary.cs) de TEdit, las tablas de [TerraFirma](https://seancode.com/terrafirma/world.html) y [`read.rs` de terra-wld](https://docs.rs/terra-wld/latest/src/terra_wld/world/read.rs.html). El corte del release 294 (ranuras por cofre, Int32) está en TEdit y en terra-wld. El `versions.json` de ese día no le asigna un juego público al 294: la 1.4.4.9 es el 279 y la 1.4.5.0 es el 315.
+- Carteles, NPCs y casas, mirados el 2026-12-31: `LoadSignData`, `LoadNPCsData` y `LoadTownManager` en el mismo `World.FileV2.cs`; `SaveSigns`, `SaveNPCs` y `SaveTownManager` en ese archivo; `Sign.LegacyLimit` (1000) en [`Sign.cs`](https://github.com/TEdit/Terraria-Map-Editor/blob/main/src/TEdit.Terraria/Sign.cs) de TEdit; las tablas de TerraFirma; `read_signs`, `read_entities` y `read_npcs_is_shimmer` de terra-wld; y la wiki de [Sign](https://terraria.wiki.gg/wiki/Sign) y de [1.4.5.0](https://terraria.wiki.gg/wiki/1.4.5.0) (el tope de carteles pasó de 1 000 a 32 000). `Main.maxNPCs` es 200 en la documentación de tModLoader. El `DefaultMaxNpcId` de TEdit es 697.
 - El test `tests/terraria-cifrado.test.js` cifra y descifra un `.plr` mínimo con `globalThis.crypto.subtle`. No hay un save real con licencia libre en el repo.
 
 El número que viaja en el archivo no es `1.4.4.9`. Es un entero, el release. En el fuente es `Main.curRelease`. TEdit lo llama save version. Abajo, "release" es ese entero.
@@ -390,7 +391,7 @@ No medimos `.wld` reales en esta corrida. La cota de arriba, si cada tile costar
 
 Cofres, carteles, NPCs, bestiario y casas son chicos al lado de los tiles. Igual llevan tope: en la 1.4.0.1 el juego subió el límite de cofres colocados de 1000 a 8000, y `DefaultMaxChests` de TEdit quedó en 8000. Un Int16 de cantidad disparatado se rechaza. Los poderes de viaje del mundo los carga TEdit en `CreativePowers.Load`. El formato de esa clase no lo abrimos campo por campo. Se saltean con el puntero.
 
-Para una notebook, el camino barato es leer hasta el fin de la cabecera del mundo (el offset del primer puntero de tiles) y reportar el tamaño de las otras secciones. No hace falta cargar el archivo entero: con el principio alcanza para leer los punteros, y después se pide solo el rango de la cabecera. El `FileReader.readAsText` de la página de hoy no sirve. Un `.wld` pasado por `String()` se rompe, y el tope de 4 millones de caracteres rechaza un mundo mediano. El lector futuro tiene que entrar por `ArrayBuffer` y por rangos.
+Para una notebook, el camino barato es leer hasta el fin de la cabecera del mundo (el offset del primer puntero de tiles) y después pedir solo los rangos de las secciones chicas. No hace falta cargar el archivo entero: con el principio alcanza para leer los punteros. El `FileReader.readAsText` de la página no sirve. Un `.wld` pasado por `String()` se rompe, y el tope de 4 millones de caracteres rechaza un mundo mediano. El lector entra por `ArrayBuffer` y por rangos.
 
 ## Qué se puede mostrar, y a qué costo
 
@@ -418,9 +419,12 @@ Mundo, sin tiles:
 | Pueblo | NPCs rescatados, fiesta, faroles | Cabecera |
 | Secciones | El tamaño de cada puntero, para mostrar "los bloques ocupan N MB y no los leímos" | Unas decenas de bytes |
 | Cofres | Posición, nombre y contenido. El ítem va como número | Sección aparte, con tope de 8000 |
+| Carteles | Posición y texto | Sección aparte. 1 000 hasta la 1.4.4; 32 000 desde la 1.4.5 |
+| NPCs | Id, nombre dado, posición, casa, variación y shimmer | Sección aparte, con tope de 200 por lista |
+| Casas | Id del NPC y posición | Sección aparte, desde el release 189 |
 | Bestiario | Muertes, vistos y hablados, por nombre interno de NPC | Sección aparte, desde el release 210 |
 
-Carteles y tiles quedan afuera de la primera lectura. Un cartel es texto libre y puede ser largo. Los tiles son el archivo.
+Los tiles quedan afuera. Un cartel es texto libre: se muestra escapado y, si pasa de 2 000 caracteres, se recorta. Los tiles son el archivo.
 
 Los nombres de ítems, prefijos, buffs y NPCs salen como número, o como el string interno cuando el archivo ya lo trae (investigación, bestiario, NPC viejo). El nombre visible en español es el pendiente de abajo.
 
@@ -473,7 +477,7 @@ Pendiente: un catálogo chico, escrito a mano, de los ids que más se ven (miner
 
 ## Qué lee el lector, y qué queda
 
-El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, la sección de cofres, la del bestiario y, como mucho, 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems van como número. El bestiario muestra el nombre interno.
+El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, las secciones de cofres, carteles, NPCs, casas y bestiario, y, como mucho, 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems y los ids de NPC van como número. El bestiario muestra el nombre interno. El cartel y el nombre dado del NPC salen como texto del archivo.
 
 ## Cofres (sección 2)
 
@@ -495,10 +499,36 @@ Desde el release 210. Tres listas, el mismo orden en TerraFirma, TEdit (`Bestiar
 
 El string es el nombre interno (`BlueSlime`, `Guide`). No se traduce. Una lista de más de 4.000 entradas, o una sección de más de 2 MB, no se lee.
 
+## Carteles (sección 3)
+
+Revisado el 2026-12-31. El índice 3 de un mundo con 11 punteros. TerraFirma lo llama sección 4.
+
+Int16 con la cantidad. Por cada cartel: string del texto, Int32 X, Int32 Y. El mismo orden en TerraFirma, TEdit (`LoadSignData`) y terra-wld (`read_signs_new_version`). El texto es libre.
+
+Tope: 1 000 hasta el release 314 (`Sign.LegacyLimit` de TEdit; la wiki de la 1.4.5.0 dice que el tope pasó de 1 000 a 32 000). Desde el 315, 32 000. Un Int16 negativo, o por encima del tope, no se lee. Un texto de más de 2 000 caracteres se recorta y se avisa. Una sección de más de 8 MB no se pide.
+
+## NPCs (sección 4)
+
+Revisado el 2026-12-31. TerraFirma lo llama sección 5. TEdit (`LoadNPCsData`) y terra-wld coinciden en el orden.
+
+Desde el release 268, al principio: Int32 de cantidad y un Int32 por cada NPC de pueblo que pasó por el shimmer. El entero es el id del tipo. terra-wld lo marca como shimmered. Acá se muestra el número.
+
+Después, una lista de NPCs de pueblo. Cada uno arranca con un bool. Si es falso, se acaba. Si es verdadero: Int32 de id (desde el 190), string del nombre dado, Single X, Single Y, bool de sin casa, Int32 de casa X, Int32 de casa Y. Desde el 213, un byte. TerraFirma lo llama Bool de «variación presente». TEdit lo lee como BitsByte y, si el bit 0 está prendido, sigue un Int32 de `TownNpcVariationIndex`. Seguimos a TEdit. Desde el 315, un bool `HomelessDespawn`.
+
+Desde el 140, una segunda lista con el mismo bool de corte: Int32 de id, Single X, Single Y. TerraFirma la llama NPCs sin casa. TEdit, `Mobs`. El decompilado de `SaveNPCs` escribe los que tienen `SavesAndLoads`.
+
+Tope: 200 por lista (`Main.maxNPCs`). La lista de shimmer, 697 (`DefaultMaxNpcId` de TEdit). Una sección de más de 2 MB no se pide. El nombre visible del tipo no está: el id va como número. El nombre dado se muestra crudo y escapado.
+
+## Casas (sección 7)
+
+Desde el release 189. TerraFirma lo llama Town Manager, sección 8. Int32 de cantidad. Por cada casa: Int32 de id de NPC, Int32 X, Int32 Y. El mismo orden en TerraFirma, TEdit (`LoadTownManager`) y `TownRoomManager.Load`. La casa queda aunque el NPC no esté en el mundo.
+
+Tope: 697 casas. Una sección de más de 256 KB no se pide.
+
 Queda afuera, a propósito:
 
 - Un `.plr` o un `.wld` real de 1.4.4.9 y de 1.4.5. Los tests son sintéticos. El orden de secciones de la 1.4.5.8, en el TEdit de hoy, sigue siendo el de 11 punteros con los tiles en el índice 1.
 - Un 1.3, y todo lo anterior al release 225. Se reconoce y no se abre.
-- Carteles, NPCs del mundo, entidades, placas, casas y poderes de viaje. Se muestra el tamaño de la sección.
-- Los nombres de ítems, prefijos y buffs.
+- Entidades, placas y poderes de viaje. Se muestra el tamaño de la sección.
+- Los nombres de ítems, prefijos, buffs y NPCs.
 - Los toggles del constructor, en un panel. Se saltean al leer para no desfasar lo que sigue, y no se muestran: el orden no está contrastado con un save.

@@ -150,6 +150,9 @@ test('un .wld 279 cae en el puntero y no lee bloques', async () => {
   assert.equal(resultado.datos.pie.coincide, true);
   assert.equal(resultado.datos.secciones[1].bytes, 0);
   assert.equal(resultado.datos.cofres.length, 0);
+  assert.equal(resultado.datos.carteles.length, 0);
+  assert.equal(resultado.datos.npcs.pueblo.length, 0);
+  assert.equal(resultado.datos.casas.length, 0);
   assert.equal(resultado.datos.bestiario.muertes.length, 0);
   assert.match(resultado.version, /1\.4\.4\.9/);
 
@@ -212,11 +215,18 @@ test('un mundo con cofres y bestiario muestra el contenido y el nombre interno',
   assert.match(archivo.contenido, /Menas/);
 });
 
-test('la cabecera sola, con los rangos de cofres y bestiario, abre el contenido', async () => {
+test('la cabecera sola, con los rangos de las secciones chicas, abre el contenido', async () => {
   const armado = escribirMundo({
     nombre: 'Isla',
     tiles: new Uint8Array(24),
     cofres: [{ x: 100, y: 200, nombre: 'Menas', items: [{ ranura: 0, id: 11, cantidad: 50, prefijo: 0 }] }],
+    carteles: [{ texto: 'Cuidado', x: 12, y: 34 }],
+    npcs: {
+      shimmer: [22],
+      pueblo: [{ id: 22, nombre: 'Andrew', x: 100.5, y: 200.25, casaX: 10, casaY: 20, variacion: 1 }],
+      sueltos: [{ id: 46, x: 8, y: 9 }],
+    },
+    casas: [{ id: 22, x: 10, y: 20 }],
     bestiario: {
       muertes: [{ nombre: 'BlueSlime', cantidad: 12 }],
       vistos: ['Guide'],
@@ -227,6 +237,9 @@ test('la cabecera sola, con los rangos de cofres y bestiario, abre el contenido'
   assert.equal(plan.modo, 'mundo');
   assert.equal(plan.hasta, armado.hasta);
   assert.ok(plan.rangos.cofres);
+  assert.ok(plan.rangos.carteles);
+  assert.ok(plan.rangos.npcs);
+  assert.ok(plan.rangos.casas);
   assert.ok(plan.rangos.bestiario);
 
   const resultado = await decodificarBinario({
@@ -236,6 +249,9 @@ test('la cabecera sola, con los rangos de cofres y bestiario, abre el contenido'
     pie: armado.pie,
     rangos: {
       cofres: armado.archivo.subarray(plan.rangos.cofres.desde, plan.rangos.cofres.hasta),
+      carteles: armado.archivo.subarray(plan.rangos.carteles.desde, plan.rangos.carteles.hasta),
+      npcs: armado.archivo.subarray(plan.rangos.npcs.desde, plan.rangos.npcs.hasta),
+      casas: armado.archivo.subarray(plan.rangos.casas.desde, plan.rangos.casas.hasta),
       bestiario: armado.archivo.subarray(plan.rangos.bestiario.desde, plan.rangos.bestiario.hasta),
     },
     omitidos: plan.omitidos,
@@ -243,6 +259,9 @@ test('la cabecera sola, con los rangos de cofres y bestiario, abre el contenido'
   assert.equal(resultado.ok, true, resultado.error || resultado.advertencias.join(' | '));
   assert.equal(resultado.datos.cofres[0].nombre, 'Menas');
   assert.equal(resultado.datos.cofres[0].items[0].id, 11);
+  assert.equal(resultado.datos.carteles[0].texto, 'Cuidado');
+  assert.equal(resultado.datos.npcs.pueblo[0].nombre, 'Andrew');
+  assert.equal(resultado.datos.casas[0].id, 22);
   assert.equal(resultado.datos.bestiario.muertes[0].nombre, 'BlueSlime');
   assert.deepEqual(resultado.datos.bestiario.hablados, ['Guide']);
 
@@ -254,8 +273,12 @@ test('la cabecera sola, con los rangos de cofres y bestiario, abre el contenido'
   });
   assert.equal(sinRangos.ok, true, sinRangos.error);
   assert.equal(sinRangos.datos.cofres, null);
+  assert.equal(sinRangos.datos.carteles, null);
+  assert.equal(sinRangos.datos.npcs, null);
+  assert.equal(sinRangos.datos.casas, null);
   assert.equal(sinRangos.datos.bestiario, null);
   assert.ok(sinRangos.advertencias.some((aviso) => aviso.includes('cofres')));
+  assert.ok(sinRangos.advertencias.some((aviso) => aviso.includes('carteles')));
 });
 
 test('un mundo 315 lee las ranuras por cofre, no el Int16 compartido', async () => {
@@ -346,6 +369,100 @@ test('xindong se lee como mundo y un 1.2 no se abre', async () => {
   assert.match(resultado.error, /anterior a la 1\.4/);
 });
 
+test('un mundo con carteles, NPCs y casas muestra el texto y el id', async () => {
+  const resultado = await mundoDe({
+    nombre: 'Isla',
+    carteles: [
+      { texto: 'Entrada', x: 40, y: 50 },
+      { texto: '', x: 1, y: 2 },
+    ],
+    npcs: {
+      shimmer: [17],
+      pueblo: [{
+        id: 17,
+        nombre: 'Andrew',
+        x: 640.5,
+        y: 320.25,
+        sinCasa: false,
+        casaX: 40,
+        casaY: 50,
+        variacion: 0,
+      }],
+      sueltos: [{ id: 46, x: 12, y: 34 }],
+    },
+    casas: [{ id: 17, x: 40, y: 50 }],
+  });
+  assert.equal(resultado.ok, true, resultado.error || resultado.advertencias.join(' | '));
+  assert.equal(resultado.datos.carteles.length, 2);
+  assert.equal(resultado.datos.carteles[0].texto, 'Entrada');
+  assert.equal(resultado.datos.carteles[0].x, 40);
+  assert.equal(resultado.datos.carteles[1].texto, '');
+  assert.equal(resultado.datos.npcs.pueblo[0].id, 17);
+  assert.equal(resultado.datos.npcs.pueblo[0].nombre, 'Andrew');
+  assert.equal(resultado.datos.npcs.pueblo[0].casaX, 40);
+  assert.equal(resultado.datos.npcs.pueblo[0].variacion, 0);
+  assert.equal(resultado.datos.npcs.sueltos[0].id, 46);
+  assert.deepEqual(resultado.datos.npcs.shimmer, [17]);
+  assert.equal(resultado.datos.casas[0].id, 17);
+  assert.equal(resultado.datos.casas[0].x, 40);
+
+  const html = renderizarPaneles(resultado.paneles, (n) => String(n));
+  assert.match(html, /Entrada/);
+  assert.match(html, /Andrew/);
+  assert.match(html, /Carteles/);
+  assert.match(html, /NPCs del mundo/);
+  assert.match(html, /Casas/);
+  assert.equal(html.includes('Merchant'), false);
+
+  const archivo = armarArchivo(resultado, 'json', { ahora: new Date('2026-12-31T00:00:00Z') });
+  assert.match(archivo.contenido, /Entrada/);
+  assert.match(archivo.contenido, /Andrew/);
+});
+
+test('un mundo 315 lee homelessDespawn y un 225 no pide la lista de shimmer', async () => {
+  const v315 = await mundoDe({
+    release: 315,
+    manifest: 'fin',
+    npcs: {
+      shimmer: [22],
+      pueblo: [{ id: 22, nombre: 'Guía', x: 1, y: 2, casaX: 3, casaY: 4, variacion: 1, despawn: true }],
+    },
+    carteles: [{ texto: 'Hola', x: 5, y: 6 }],
+    casas: [{ id: 22, x: 3, y: 4 }],
+  });
+  assert.equal(v315.ok, true, v315.error || v315.advertencias.join(' | '));
+  assert.equal(v315.datos.npcs.pueblo[0].despawn, true);
+  assert.equal(v315.datos.npcs.pueblo[0].variacion, 1);
+  assert.deepEqual(v315.datos.npcs.shimmer, [22]);
+
+  const v225 = await mundoDe({
+    release: 225,
+    npcs: {
+      pueblo: [{ id: 17, nombre: 'Viejo', x: 8, y: 9, casaX: 1, casaY: 2, variacion: 0 }],
+      sueltos: [{ id: 46, x: 3, y: 4 }],
+    },
+  });
+  assert.equal(v225.ok, true, v225.error || v225.advertencias.join(' | '));
+  assert.equal(v225.datos.cabeceraOk, true, v225.advertencias.join(' | '));
+  assert.deepEqual(v225.datos.npcs.shimmer, []);
+  assert.equal(v225.datos.npcs.pueblo[0].nombre, 'Viejo');
+  assert.equal(v225.datos.npcs.pueblo[0].despawn, null);
+  assert.equal(v225.datos.npcs.sueltos[0].id, 46);
+
+  const sinVariacion = await mundoDe({
+    npcs: {
+      pueblo: [
+        { id: 17, nombre: 'Uno', x: 1, y: 2, casaX: 3, casaY: 4, bitsVariacion: 0 },
+        { id: 18, nombre: 'Dos', x: 5, y: 6, casaX: 7, casaY: 8, variacion: 2 },
+      ],
+    },
+  });
+  assert.equal(sinVariacion.ok, true, sinVariacion.error || sinVariacion.advertencias.join(' | '));
+  assert.equal(sinVariacion.datos.npcs.pueblo[0].variacion, null);
+  assert.equal(sinVariacion.datos.npcs.pueblo[1].nombre, 'Dos');
+  assert.equal(sinVariacion.datos.npcs.pueblo[1].variacion, 2);
+});
+
 test('el plan de un mundo grande pide la cabecera, los cofres, el bestiario y un pedazo del pie', () => {
   const punteros = [
     72,
@@ -374,6 +491,12 @@ test('el plan de un mundo grande pide la cabecera, los cofres, el bestiario y un
   assert.equal(plan.pie.hasta - plan.pie.desde, 4096);
   assert.equal(plan.rangos.cofres.desde, 60_000_000);
   assert.equal(plan.rangos.cofres.hasta, 60_010_000);
+  assert.equal(plan.rangos.carteles.desde, 60_010_000);
+  assert.equal(plan.rangos.carteles.hasta, 60_011_000);
+  assert.equal(plan.rangos.npcs.desde, 60_011_000);
+  assert.equal(plan.rangos.npcs.hasta, 60_012_000);
+  assert.equal(plan.rangos.casas.desde, 60_014_000);
+  assert.equal(plan.rangos.casas.hasta, 60_020_000);
   assert.equal(plan.rangos.bestiario.desde, 60_020_000);
   assert.equal(plan.rangos.bestiario.hasta, 60_021_000);
   assert.equal(plan.hasta < plan.rangos.cofres.desde, true);
