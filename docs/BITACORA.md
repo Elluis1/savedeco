@@ -2,6 +2,26 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-31 — Savedeco
+
+Leí los carteles, los NPCs y las casas del `.wld` de Terraria. Cookie Clicker, Kittens Game, la cabecera, los cofres y el bestiario ya estaban. El formato nombraba esas tres secciones y el lector solo mostraba el tamaño.
+
+Qué quedó:
+
+- El plan del mundo pide, además de la cabecera, los cofres y el bestiario, los rangos de carteles, NPCs y casas. Los tiles siguen sin pedirse. Una sección de carteles de más de 8 MB, de NPCs de más de 2 MB o de casas de más de 256 KB no se pide y se avisa.
+- Un cartel es Int16 de cantidad, y por cada uno el texto, X e Y. Hasta el release 314 el tope es 1 000 (`Sign.LegacyLimit` de TEdit; la wiki de la 1.4.5.0 dice que pasó a 32 000). Desde el 315, 32 000. Un texto de más de 2 000 caracteres se recorta.
+- Los NPCs, desde el 268, arrancan con la lista de shimmer (ids). Después, pueblo: id, nombre dado, posición en píxeles, si no tiene casa, casa en tiles, variación desde el 213 y `HomelessDespawn` desde el 315. Desde el 140, una segunda lista de id y posición. El id va como número. El nombre dado sale escapado.
+- Las casas, desde el 189: Int32 de cantidad, y por cada una el id del NPC, X e Y. Quedan aunque el NPC no esté en el mundo.
+- En pantalla van como mucho 400 filas. La descarga lleva hasta 2 000. El texto del cartel y el nombre del NPC salen escapados.
+- Lo comprobé en el navegador, con un servidor estático, subiendo un `.wld` sintético: carteles «Entrada del pueblo» y «Cuidado con el pozo», Andrew (id 17) con casa en 40, 50, un NPC suelto 46, y la casa del 17. Cookie Clicker sigue abriendo la panadería Elluis.
+- Casos hostiles en `tests/terraria-romper.test.js`: vacío, truncado, 1 001 carteles en un 279, 50 000 casas, 50 000 ids de shimmer, un cartel de 2 500 caracteres, HTML en el texto y en el nombre, una sección enorme que no se pide, y un export de otro juego disfrazado de `.wld`.
+
+`node --test` sigue en verde (122). La página pasó de 396 KB a 413 KB (116 KB gzip). El fixture de Elluis se decodifica en 0,72 ms. Un `.wld` sintético con 200 cofres, en 0,59 ms. El mismo con carteles, NPCs y casas, en 0,28 ms.
+
+PR: (se anota al abrir)
+
+Próximos pasos: un `.plr` y un `.wld` reales, si aparece uno con licencia. Los nombres de ítems y de NPCs. Entidades, placas y poderes de viaje. Un 1.3 puede esperar. La próxima investigación de formato sigue siendo Trimps.
+
 ## 2026-12-24 — Revisión del PR 15
 
 Revisión independiente de los cofres y el bestiario de Terraria. `node --test` sigue en verde (118) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. El corte del release 294, las ranuras compartidas y las tres listas del bestiario coinciden con TEdit, TerraFirma y terra-wld. El nombre del cofre y el del NPC salen escapados.

@@ -172,6 +172,9 @@ async function leerMundo(file, muestra) {
   }
   const rangos = {};
   if (plan.rangos?.cofres) rangos.cofres = await rangoPedido(file, bytes, plan.rangos.cofres);
+  if (plan.rangos?.carteles) rangos.carteles = await rangoPedido(file, bytes, plan.rangos.carteles);
+  if (plan.rangos?.npcs) rangos.npcs = await rangoPedido(file, bytes, plan.rangos.npcs);
+  if (plan.rangos?.casas) rangos.casas = await rangoPedido(file, bytes, plan.rangos.casas);
   if (plan.rangos?.bestiario) rangos.bestiario = await rangoPedido(file, bytes, plan.rangos.bestiario);
   await mostrarBinario({
     nombre: file.name,
