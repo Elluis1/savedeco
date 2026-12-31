@@ -71,8 +71,8 @@ test('un nombre con HTML sale escapado', async () => {
     nombre,
     semilla: '<img src=x onerror=alert(1)>',
     cofres: [{ x: 1, y: 2, nombre: '<svg onload=alert(1)>', items: [] }],
-    carteles: [{ texto: '<img src=x onerror=alert(1)>', x: 3, y: 4 }],
-    npcs: { pueblo: [{ id: 22, nombre: '<b>Guía</b>', x: 1, y: 2, casaX: 3, casaY: 4 }] },
+    carteles: [{ texto: '<img src=cartel onerror=alert(1)>', x: 3, y: 4 }],
+    npcs: { pueblo: [{ id: 22, nombre: '<b>GuiaHostil</b>', x: 1, y: 2, casaX: 3, casaY: 4 }] },
     casas: [{ id: 22, x: 3, y: 4 }],
     bestiario: { muertes: [{ nombre: '<b>NPC</b>', cantidad: 1 }], vistos: [], hablados: [] },
   });
@@ -94,6 +94,10 @@ test('un nombre con HTML sale escapado', async () => {
   assert.ok(html.includes('&lt;svg'));
   assert.ok(html.includes('&lt;b&gt;'));
   assert.ok(html.includes('&lt;img src=x'));
+  assert.ok(html.includes('&lt;img src=cartel'));
+  assert.ok(html.includes('&lt;b&gt;GuiaHostil'));
+  assert.equal(html.includes('<img src=cartel'), false);
+  assert.equal(html.includes('<b>GuiaHostil'), false);
 
   const plano = escribirPersonaje({
     nombre,

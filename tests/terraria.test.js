@@ -448,6 +448,19 @@ test('un mundo 315 lee homelessDespawn y un 225 no pide la lista de shimmer', as
   assert.equal(v225.datos.npcs.pueblo[0].nombre, 'Viejo');
   assert.equal(v225.datos.npcs.pueblo[0].despawn, null);
   assert.equal(v225.datos.npcs.sueltos[0].id, 46);
+
+  const sinVariacion = await mundoDe({
+    npcs: {
+      pueblo: [
+        { id: 17, nombre: 'Uno', x: 1, y: 2, casaX: 3, casaY: 4, bitsVariacion: 0 },
+        { id: 18, nombre: 'Dos', x: 5, y: 6, casaX: 7, casaY: 8, variacion: 2 },
+      ],
+    },
+  });
+  assert.equal(sinVariacion.ok, true, sinVariacion.error || sinVariacion.advertencias.join(' | '));
+  assert.equal(sinVariacion.datos.npcs.pueblo[0].variacion, null);
+  assert.equal(sinVariacion.datos.npcs.pueblo[1].nombre, 'Dos');
+  assert.equal(sinVariacion.datos.npcs.pueblo[1].variacion, 2);
 });
 
 test('el plan de un mundo grande pide la cabecera, los cofres, el bestiario y un pedazo del pie', () => {

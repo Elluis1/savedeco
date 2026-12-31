@@ -2,6 +2,19 @@
 
 Entradas nuevas arriba. Cada una dice la fecha, quién la hizo, qué cambió, el PR y qué sigue.
 
+## 2026-12-31 — Revisión del PR 16
+
+Revisión independiente de los carteles, los NPCs y las casas de Terraria. `node --test` sigue en verde (122) y la rama no tenía commits de main por delante. El sitio sigue estático, sin build ni dependencia de runtime. No se reescribe la partida. El orden de carteles, NPCs y casas coincide con TEdit, TerraFirma, terra-wld y el decompilado de `WorldFile`. El texto del cartel y el nombre del NPC salen escapados.
+
+En la misma rama corregí dos cosas chicas:
+
+- La nota del panel de NPCs decía «GivenName». Quedó «el nombre que le pusieron».
+- El test de HTML del mundo repetía el mismo `<img>` de la semilla. El cartel y el nombre del NPC ahora traen marcas propias, y un NPC sin bit de variación no corre al siguiente.
+
+PR: https://github.com/Elluis1/savedeco/pull/16
+
+Próximos pasos: los mismos de la entrada de abajo.
+
 ## 2026-12-31 — Savedeco
 
 Leí los carteles, los NPCs y las casas del `.wld` de Terraria. Cookie Clicker, Kittens Game, la cabecera, los cofres y el bestiario ya estaban. El formato nombraba esas tres secciones y el lector solo mostraba el tamaño.

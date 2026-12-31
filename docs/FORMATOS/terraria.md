@@ -477,7 +477,7 @@ Pendiente: un catálogo chico, escrito a mano, de los ids que más se ven (miner
 
 ## Qué lee el lector, y qué queda
 
-El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, las secciones de cofres, carteles, NPCs, casas y bestiario, y, como mucho, 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems y los ids de NPC van como número. El bestiario muestra el nombre interno. El cartel y el `GivenName` salen como texto del archivo.
+El lector ya está. El `.plr` entra por `crypto.subtle` (AES-CBC, la clave de arriba). El `.wld` se pide por rangos: la cabecera hasta el puntero de los bloques, las secciones de cofres, carteles, NPCs, casas y bestiario, y, como mucho, 4 KB del pie. Un mundo de decenas de MB no se carga entero. Los tiles no se parsean. Los ítems y los ids de NPC van como número. El bestiario muestra el nombre interno. El cartel y el nombre dado del NPC salen como texto del archivo.
 
 ## Cofres (sección 2)
 

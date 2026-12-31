@@ -613,7 +613,7 @@ function panelesMundo(datos) {
       : [
         npcsFilas.length > npcsMuestra.length
           ? `Hay ${npcsFilas.length} NPCs. En pantalla van ${npcsMuestra.length}.`
-          : 'El id es el del archivo. El nombre es el GivenName, si lo trae. La posición va en píxeles; la casa, en tiles.',
+          : 'El id es el del archivo. El nombre es el que le pusieron, si lo trae. La posición va en píxeles; la casa, en tiles.',
         shimmerNpcs.length ? `Shimmer: ${shimmerNpcs.join(', ')}.` : '',
       ].filter(Boolean).join(' '),
     columnas: [
